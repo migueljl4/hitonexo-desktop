@@ -1,9 +1,22 @@
 // Lienzo del mapa de nodos: mover, conectar, seleccionar, zoom y desplazamiento.
 import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { MapEdge, MapNode, NodeMapBoard, PALETTE } from '../../model/types';
+import { MapEdge, MapGroup, MapNode, NodeMapBoard, PALETTE } from '../../model/types';
 import { NODE_DEFAULTS } from '../../model/ops';
-import { applyOps, cancelPreview, commitPreview, previewBoard, setSelection, store, useStore } from '../store';
-import { boundsOf, center, edgeEndpoints, intersects, normRect, Pt, snap } from '../geometry';
+import { applyOps, cancelPreview, commitPreview, previewBoard, revealHooks, setSelection, store, useStore } from '../store';
+import { boundsOf, center, edgeEndpoints, intersects, normRect, Pt, Rect, snap } from '../geometry';
+
+const GROUP_PAD = 20;
+const GROUP_TOP = 30;
+
+/** Rectángulo de cada grupo: envuelve a sus nodos con un margen y una pestaña para el título. */
+export function groupRects(board: NodeMapBoard): Map<string, Rect> {
+  const out = new Map<string, Rect>();
+  for (const g of board.groups) {
+    const b = boundsOf(board.nodes.filter((n) => n.groupId === g.id));
+    if (b) out.set(g.id, { x: b.x - GROUP_PAD, y: b.y - GROUP_TOP - 8, width: b.width + GROUP_PAD * 2, height: b.height + GROUP_TOP + 8 + GROUP_PAD });
+  }
+  return out;
+}
 
 interface Viewport { x: number; y: number; zoom: number }
 const viewports = new Map<string, Viewport>();
@@ -16,6 +29,7 @@ export const mapViewCommands = {
   zoomBy: (_f: number) => {},
   fit: () => {},
   addNodeAtCenter: () => {},
+  reveal: (_id: string) => {},
 };
 
 type Interaction =
@@ -92,6 +106,23 @@ export function NodeMapView({ board }: { board: NodeMapBoard }) {
     if (r) zoomAt(f, r.width / 2, r.height / 2);
   };
   mapViewCommands.fit = () => fitTo(boardRef.current.nodes);
+  mapViewCommands.reveal = (id: string) => {
+    const b = boardRef.current;
+    const svg = svgRef.current;
+    if (!svg) return;
+    let target: Rect | undefined = b.nodes.find((n) => n.id === id);
+    if (!target) {
+      const e = b.edges.find((x) => x.id === id);
+      if (e) target = boundsOf(b.nodes.filter((n) => n.id === e.from || n.id === e.to)) ?? undefined;
+    }
+    if (!target) target = groupRects(b).get(id);
+    if (!target) return;
+    const r = svg.getBoundingClientRect();
+    const v = vpRef.current;
+    const zoom = Math.max(v.zoom, 0.6);
+    updateVp({ zoom, x: r.width / 2 - (target.x + target.width / 2) * zoom, y: r.height / 2 - (target.y + target.height / 2) * zoom });
+  };
+  revealHooks.reveal = (id) => mapViewCommands.reveal(id);
   mapViewCommands.addNodeAtCenter = () => {
     const r = svgRef.current!.getBoundingClientRect();
     const v = vpRef.current;
@@ -259,7 +290,22 @@ export function NodeMapView({ board }: { board: NodeMapBoard }) {
     }
     const ids = new Set(nextSel);
     const origins = new Map<string, Pt>();
-    for (const n of board.nodes) if (ids.has(n.id)) origins.set(n.id, { x: n.x, y: n.y });
+    for (const n of board.nodes) if (ids.has(n.id) || (n.groupId && ids.has(n.groupId))) origins.set(n.id, { x: n.x, y: n.y });
+    begin({ kind: 'drag', start: toWorld(e.clientX, e.clientY), origins, moved: false });
+  };
+
+  const onGroupDown = (e: React.PointerEvent, group: MapGroup) => {
+    e.stopPropagation();
+    if (e.button !== 0) return;
+    const sel = store.get().selection;
+    let nextSel = sel;
+    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+      nextSel = sel.includes(group.id) ? sel.filter((x) => x !== group.id) : [...sel, group.id];
+    } else if (!sel.includes(group.id)) nextSel = [group.id];
+    setSelection(nextSel);
+    const ids = new Set(nextSel);
+    const origins = new Map<string, Pt>();
+    for (const n of board.nodes) if (ids.has(n.id) || (n.groupId && ids.has(n.groupId))) origins.set(n.id, { x: n.x, y: n.y });
     begin({ kind: 'drag', start: toWorld(e.clientX, e.clientY), origins, moved: false });
   };
 
@@ -285,6 +331,10 @@ export function NodeMapView({ board }: { board: NodeMapBoard }) {
   };
 
   const selSet = new Set(selection);
+  const hits = useStore((s) => s.search.hits);
+  const hitSet = new Set(hits);
+  const currentHit = useStore((s) => s.search.hits[s.search.current]);
+  const gRects = groupRects(board);
   const nodeById = new Map(board.nodes.map((n) => [n.id, n]));
   const connectTarget = inter?.kind === 'connect' ? nodeAt(board, inter.cur) : undefined;
   const gridSize = 24 * vp.zoom;
@@ -315,12 +365,19 @@ export function NodeMapView({ board }: { board: NodeMapBoard }) {
         </defs>
         <rect className="grid-bg" width="100%" height="100%" fill="url(#grid-major)" />
         <g transform={`translate(${vp.x} ${vp.y}) scale(${vp.zoom})`}>
+          <g className="groups">
+            {board.groups.map((g) => {
+              const r = gRects.get(g.id);
+              if (!r) return null;
+              return <GroupView key={g.id} group={g} rect={r} selected={selSet.has(g.id)} hit={hitSet.has(g.id)} onDown={onGroupDown} />;
+            })}
+          </g>
           <g className="edges">
             {board.edges.map((e) => {
               const a = nodeById.get(e.from);
               const b = nodeById.get(e.to);
               if (!a || !b) return null;
-              return <EdgeView key={e.id} edge={e} a={a} b={b} selected={selSet.has(e.id)} onDown={onEdgeDown} />;
+              return <EdgeView key={e.id} edge={e} a={a} b={b} selected={selSet.has(e.id)} hit={hitSet.has(e.id) ? (currentHit === e.id ? 2 : 1) : 0} onDown={onEdgeDown} />;
             })}
           </g>
           {inter?.kind === 'connect' && nodeById.get(inter.from) && (
@@ -339,6 +396,7 @@ export function NodeMapView({ board }: { board: NodeMapBoard }) {
                 key={n.id}
                 node={n}
                 selected={selSet.has(n.id)}
+                hit={hitSet.has(n.id) ? (currentHit === n.id ? 2 : 1) : 0}
                 target={connectTarget?.id === n.id && inter?.kind === 'connect' && inter.from !== n.id}
                 onDown={onNodeDown}
                 onHandleDown={onHandleDown}
@@ -375,10 +433,11 @@ function nodeAt(board: NodeMapBoard, p: Pt): MapNode | undefined {
 }
 
 const NodeView = memo(function NodeView({
-  node, selected, target, onDown, onHandleDown,
+  node, selected, hit, target, onDown, onHandleDown,
 }: {
   node: MapNode;
   selected: boolean;
+  hit: number;
   target: boolean;
   onDown: (e: React.PointerEvent, n: MapNode) => void;
   onHandleDown: (e: React.PointerEvent, n: MapNode) => void;
@@ -392,7 +451,7 @@ const NodeView = memo(function NodeView({
   else shape = <rect {...common} x={x} y={y} width={w} height={h} rx={node.shape === 'rounded' ? 10 : 2} />;
   return (
     <g
-      className={`node ${selected ? 'selected' : ''} ${target ? 'target' : ''}`}
+      className={`node ${selected ? 'selected' : ''} ${target ? 'target' : ''} ${hit ? 'hit' : ''} ${hit === 2 ? 'hit-current' : ''}`}
       data-node-id={node.id}
       onPointerDown={(e) => onDown(e, node)}
       style={{ ['--node-color' as string]: color }}
@@ -409,13 +468,27 @@ const NodeView = memo(function NodeView({
   );
 });
 
+function GroupView({ group, rect, selected, hit, onDown }: { group: MapGroup; rect: Rect; selected: boolean; hit: boolean; onDown: (e: React.PointerEvent, g: MapGroup) => void }) {
+  const tabW = Math.min(rect.width, Math.max(60, group.label.length * 7.4 + 22));
+  return (
+    <g className={`group ${selected ? 'selected' : ''} ${hit ? 'hit' : ''}`} data-group-id={group.id} style={{ ['--group-color' as string]: group.color }}>
+      <rect className="group-frame" x={rect.x} y={rect.y} width={rect.width} height={rect.height} rx={12} />
+      <g className="group-tab" onPointerDown={(e) => onDown(e, group)}>
+        <rect x={rect.x} y={rect.y} width={tabW} height={24} rx={8} />
+        <text x={rect.x + 11} y={rect.y + 16}>{group.label.length > 40 ? group.label.slice(0, 39) + '…' : group.label}</text>
+      </g>
+    </g>
+  );
+}
+
 const EdgeView = memo(function EdgeView({
-  edge, a, b, selected, onDown,
+  edge, a, b, selected, hit, onDown,
 }: {
   edge: MapEdge;
   a: MapNode;
   b: MapNode;
   selected: boolean;
+  hit: number;
   onDown: (e: React.PointerEvent, ed: MapEdge) => void;
 }) {
   let p: Pt, q: Pt;
@@ -428,7 +501,7 @@ const EdgeView = memo(function EdgeView({
   const mid = a.id === b.id ? { x: p.x + 30, y: q.y - 30 } : { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
   const lw = edge.label ? Math.min(220, edge.label.length * 6.6 + 16) : 0;
   return (
-    <g className={`edge ${selected ? 'selected' : ''}`} data-edge-id={edge.id} onPointerDown={(e) => onDown(e, edge)}>
+    <g className={`edge ${selected ? 'selected' : ''} ${hit ? 'hit' : ''}`} data-edge-id={edge.id} onPointerDown={(e) => onDown(e, edge)}>
       <path className="edge-hit" d={d} />
       <path
         className="edge-line"

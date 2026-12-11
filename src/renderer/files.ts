@@ -12,7 +12,9 @@ export interface HitoNexoBridge {
   askUnsaved(name: string): Promise<'save' | 'discard' | 'cancel'>;
   setTitle(title: string, dirty: boolean): void;
   confirmClose(): void;
-  rendererReady(): Promise<{ openFile: string | null }>;
+  rendererReady(): Promise<{ openFile: string | null; recovery: { filePath: string | null; content: string; savedAt: string } | null }>;
+  writeRecovery(content: string, filePath: string | null): Promise<void>;
+  clearRecovery(): Promise<void>;
   onCommand(cb: (cmd: string, arg?: string) => void): void;
 }
 
@@ -133,7 +135,10 @@ export async function requestClose() {
   if (busy) return;
   busy = true;
   try {
-    if (await confirmDiscard()) bridge().confirmClose();
+    if (await confirmDiscard()) {
+      await bridge().clearRecovery();
+      bridge().confirmClose();
+    }
     // Si el usuario cancela, la ventana y el proyecto siguen abiertos tal cual.
   } finally {
     busy = false;

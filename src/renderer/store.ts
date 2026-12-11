@@ -1,8 +1,8 @@
 // Estado de la aplicación: proyecto abierto, tablero activo, selección e historial de deshacer.
 import { useSyncExternalStore } from 'react';
-import { Board, NodeMapBoard, ProjectDoc } from '../model/types';
-import { applyMapOps, ApplyResult, MapOp } from '../model/ops';
-import { newNodeMapBoard, newProject } from '../model/format';
+import { Board, ProjectDoc } from '../model/types';
+import { applyBoardOps, ApplyResult, BoardOp, elementIds } from '../model/ops';
+import { newNodeMapBoard, newProject, newRoadmapBoard } from '../model/format';
 
 export interface HistoryEntry {
   label: string;
@@ -19,6 +19,7 @@ export interface ConfirmRequest {
   title: string;
   message: string;
   confirmLabel: string;
+  cancelLabel?: string;
   danger?: boolean;
   resolve: (ok: boolean) => void;
 }
@@ -34,7 +35,11 @@ export interface AppState {
   savedMarker: HistoryEntry | null;
   toasts: Toast[];
   confirm: ConfirmRequest | null;
+  search: SearchState;
 }
+
+export interface SearchState { open: boolean; query: string; hits: string[]; current: number }
+const NO_SEARCH: SearchState = { open: false, query: '', hits: [], current: 0 };
 
 const HISTORY_LIMIT = 300;
 const COALESCE_MS = 1500;
@@ -53,6 +58,7 @@ function initialState(doc: ProjectDoc, filePath: string | null): AppState {
     savedMarker: null,
     toasts: [],
     confirm: null,
+    search: NO_SEARCH,
   };
 }
 
@@ -115,25 +121,30 @@ export function commitDoc(label: string, next: ProjectDoc, extra: Partial<AppSta
   set({ doc: after, ...pushHistory(label, before, after, coalesceKey), ...extra });
 }
 
-/** Aplica operaciones al mapa indicado como un único paso de deshacer. */
-export function applyOps(boardId: string, ops: MapOp[], label: string, opts: { coalesceKey?: string; select?: 'created' } = {}): ApplyResult {
+/** Aplica operaciones al tablero indicado como un único paso de deshacer. */
+export function applyOps(boardId: string, ops: BoardOp[], label: string, opts: { coalesceKey?: string; select?: 'created' } = {}): ApplyResult {
   const board = state.doc.boards.find((b) => b.id === boardId);
-  if (!board || board.type !== 'nodemap') {
-    return { ok: false, errors: [{ index: -1, op: '', code: 'UNKNOWN_REFERENCE', message: 'El tablero no existe o no es un mapa de nodos.' }] };
-  }
-  const res = applyMapOps(board, ops);
+  if (!board) return { ok: false, errors: [{ index: -1, op: '', code: 'UNKNOWN_REFERENCE', message: `El tablero "${boardId}" no existe.` }] };
+  const res = applyBoardOps(board, ops);
   if (res.ok && ops.length) {
-    const sel = opts.select === 'created' ? { selection: res.created.filter((id) => res.board.nodes.some((n) => n.id === id)) } : {};
-    commitDoc(label, replaceBoard(state.doc, res.board), sanitizeSelection(res.board, sel), opts.coalesceKey);
+    const sel = opts.select === 'created' ? { selection: res.created.filter((id) => !id.startsWith('dep_') && !id.startsWith('edg_')) } : {};
+    commitDoc(label, replaceBoard(state.doc, res.board), boardId === state.activeBoardId ? sanitizeSelection(res.board, sel) : {}, opts.coalesceKey);
   } else if (!res.ok) {
     console.warn('Operaciones rechazadas', res.errors);
   }
   return res;
 }
 
-function sanitizeSelection(board: NodeMapBoard, extra: Partial<AppState>): Partial<AppState> {
+/** Sustituye o añade un tablero completo (un paso de deshacer). */
+export function putBoard(board: Board, label: string, activate = false) {
+  const exists = state.doc.boards.some((b) => b.id === board.id);
+  const doc = exists ? replaceBoard(state.doc, board) : { ...state.doc, boards: [...state.doc.boards, board] };
+  commitDoc(label, doc, activate ? { activeBoardId: board.id, selection: [] } : {});
+}
+
+function sanitizeSelection(board: Board, extra: Partial<AppState>): Partial<AppState> {
   const sel = extra.selection ?? state.selection;
-  const valid = new Set([...board.nodes.map((n) => n.id), ...board.edges.map((e) => e.id)]);
+  const valid = new Set(elementIds(board));
   return { ...extra, selection: sel.filter((id) => valid.has(id)) };
 }
 
@@ -168,7 +179,7 @@ function restore(target: ProjectDoc): Partial<AppState> {
   const doc = bumpRevisions(state.doc, target);
   const activeBoardId = doc.boards.some((b) => b.id === state.activeBoardId) ? state.activeBoardId : doc.boards[0]?.id ?? '';
   const board = doc.boards.find((b) => b.id === activeBoardId);
-  const selection = board && board.type === 'nodemap' ? sanitizeSelection(board, {}).selection : [];
+  const selection = board ? sanitizeSelection(board, {}).selection ?? [] : [];
   return { doc, activeBoardId, selection };
 }
 
@@ -188,9 +199,13 @@ export function redo() {
 
 // --- Proyecto y tableros ----------------------------------------------------------------------
 
-export function loadDoc(doc: ProjectDoc, filePath: string | null) {
+/** Marcador para un documento recuperado: nunca coincide con el historial, así que cuenta como no guardado. */
+const UNSAVED: HistoryEntry = { label: '', before: null as any, after: null as any, at: 0 };
+
+export function loadDoc(doc: ProjectDoc, filePath: string | null, opts: { dirty?: boolean } = {}) {
   const toasts = state.toasts;
   state = initialState(doc, filePath);
+  if (opts.dirty) state.savedMarker = UNSAVED;
   set({ toasts });
 }
 
@@ -199,7 +214,54 @@ export function markSaved(filePath: string) {
 }
 
 export function setActiveBoard(id: string) {
-  if (id !== state.activeBoardId) set({ activeBoardId: id, selection: [] });
+  if (id !== state.activeBoardId) {
+    set({ activeBoardId: id, selection: [] });
+    if (state.search.open) setSearchQuery(state.search.query);
+  }
+}
+
+// --- Búsqueda ------------------------------------------------------------------------------
+
+const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+export function searchBoard(board: Board, query: string): string[] {
+  const q = norm(query.trim());
+  if (!q) return [];
+  const m = (...texts: string[]) => texts.some((t) => norm(t).includes(q));
+  if (board.type === 'nodemap') {
+    return [
+      ...board.nodes.filter((n) => m(n.label, n.text)).map((n) => n.id),
+      ...board.groups.filter((g) => m(g.label)).map((g) => g.id),
+      ...board.edges.filter((e) => m(e.label)).map((e) => e.id),
+    ];
+  }
+  return [...board.phases.filter((p) => m(p.name)).map((p) => p.id), ...board.items.filter((i) => m(i.name, i.owner, i.notes)).map((i) => i.id)];
+}
+
+/** La vista activa registra aquí cómo centrar un elemento en pantalla. */
+export const revealHooks = { reveal: (_id: string) => {} };
+
+export function openSearch() {
+  set({ search: { ...state.search, open: true } });
+}
+export function closeSearch() {
+  set({ search: NO_SEARCH });
+}
+export function setSearchQuery(query: string) {
+  const b = activeBoard();
+  const hits = b ? searchBoard(b, query) : [];
+  set({ search: { open: true, query, hits, current: 0 } });
+  if (hits.length) focusHit(0);
+}
+export function stepSearch(dir: 1 | -1) {
+  const { hits, current } = state.search;
+  if (!hits.length) return;
+  focusHit((current + dir + hits.length) % hits.length);
+}
+function focusHit(i: number) {
+  const id = state.search.hits[i];
+  set({ search: { ...state.search, current: i }, selection: [id] });
+  revealHooks.reveal(id);
 }
 
 export function setSelection(ids: string[]) {
@@ -209,6 +271,12 @@ export function setSelection(ids: string[]) {
 export function addNodeMapBoard() {
   const n = state.doc.boards.filter((b) => b.type === 'nodemap').length + 1;
   const board = newNodeMapBoard(`Mapa ${n}`);
+  commitDoc('Añadir tablero', { ...state.doc, boards: [...state.doc.boards, board] }, { activeBoardId: board.id, selection: [] });
+}
+
+export function addRoadmapBoard() {
+  const n = state.doc.boards.filter((b) => b.type === 'roadmap').length + 1;
+  const board = newRoadmapBoard(n === 1 ? 'Hoja de ruta' : `Hoja de ruta ${n}`);
   commitDoc('Añadir tablero', { ...state.doc, boards: [...state.doc.boards, board] }, { activeBoardId: board.id, selection: [] });
 }
 

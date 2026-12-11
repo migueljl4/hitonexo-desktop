@@ -1,49 +1,133 @@
-import React, { useEffect, useState } from 'react';
-import { NodeMapBoard } from '../model/types';
-import { duplicateOps } from '../model/ops';
+import React, { useEffect, useRef, useState } from 'react';
+import { Board } from '../model/types';
+import { BoardOp, duplicateOps } from '../model/ops';
+import { LayoutDirection } from '../model/layout';
+import { addDays } from '../model/util';
 import {
-  activeBoard, addNodeMapBoard, applyOps, deleteBoard, isDirty, redo, renameBoard, setActiveBoard, setSelection, store, toast, undo, useStore,
+  activeBoard, addNodeMapBoard, addRoadmapBoard, applyOps, closeSearch, deleteBoard, isDirty, openSearch, redo, renameBoard,
+  setActiveBoard, setSearchQuery, setSelection, stepSearch, store, toast, undo, useStore,
 } from './store';
 import { bridge, fileName, newFile, openFile, openPath, requestClose, save, saveAs } from './files';
 import { NodeMapView, mapViewCommands } from './components/NodeMapView';
+import { RoadmapView, roadmapViewCommands } from './roadmap/RoadmapView';
 import { PropertiesPanel } from './components/PropertiesPanel';
+
+let layoutDirection: LayoutDirection = 'LR';
+
+function current(): Board | undefined {
+  return activeBoard(store.get());
+}
+
+function run(board: Board, ops: BoardOp[], label: string, opts: { select?: 'created' } = {}) {
+  if (!ops.length) return;
+  const res = applyOps(board.id, ops, label, opts);
+  if (!res.ok) toast(res.errors.map((e) => e.message).join('\n'), 'error');
+  return res;
+}
 
 function deleteSelection() {
   const s = store.get();
-  const b = activeBoard(s);
-  if (!b || b.type !== 'nodemap' || !s.selection.length) return;
+  const b = current();
+  if (!b || !s.selection.length) return;
   const sel = new Set(s.selection);
-  const nodes = b.nodes.filter((n) => sel.has(n.id));
-  // Las conexiones de los nodos borrados se eliminan con ellos.
-  const edges = b.edges.filter((e) => sel.has(e.id) && !sel.has(e.from) && !sel.has(e.to));
-  applyOps(b.id, [...edges.map((e) => ({ op: 'delete_edge' as const, id: e.id })), ...nodes.map((n) => ({ op: 'delete_node' as const, id: n.id }))], nodes.length + edges.length > 1 ? 'Eliminar selección' : nodes.length ? 'Eliminar nodo' : 'Eliminar conexión');
+  if (b.type === 'nodemap') {
+    const nodes = b.nodes.filter((n) => sel.has(n.id));
+    const edges = b.edges.filter((e) => sel.has(e.id) && !sel.has(e.from) && !sel.has(e.to));
+    const groups = b.groups.filter((g) => sel.has(g.id));
+    const n = nodes.length + edges.length + groups.length;
+    run(b, [
+      ...edges.map((e) => ({ op: 'delete_edge' as const, id: e.id })),
+      ...nodes.map((x) => ({ op: 'delete_node' as const, id: x.id })),
+      ...groups.map((g) => ({ op: 'delete_group' as const, id: g.id })),
+    ], n > 1 ? 'Eliminar selección' : nodes.length ? 'Eliminar nodo' : edges.length ? 'Eliminar conexión' : 'Eliminar grupo');
+  } else {
+    const items = b.items.filter((i) => sel.has(i.id));
+    const deps = b.dependencies.filter((d) => sel.has(d.id) && !sel.has(d.from) && !sel.has(d.to));
+    const phases = b.phases.filter((p) => sel.has(p.id));
+    const n = items.length + deps.length + phases.length;
+    run(b, [
+      ...deps.map((d) => ({ op: 'delete_dependency' as const, id: d.id })),
+      ...items.map((i) => ({ op: 'delete_item' as const, id: i.id })),
+      ...phases.map((p) => ({ op: 'delete_phase' as const, id: p.id })),
+    ], n > 1 ? 'Eliminar selección' : items.length ? 'Eliminar elemento' : deps.length ? 'Eliminar dependencia' : 'Eliminar fase');
+  }
   setSelection([]);
 }
 
 function duplicateSelection() {
   const s = store.get();
-  const b = activeBoard(s);
-  if (!b || b.type !== 'nodemap') return;
-  const ids = b.nodes.filter((n) => s.selection.includes(n.id)).map((n) => n.id);
+  const b = current();
+  if (!b) return;
+  const ids = s.selection.filter((id) => (b.type === 'nodemap' ? b.nodes.some((n) => n.id === id) : b.items.some((i) => i.id === id)));
   if (!ids.length) return;
   const { ops } = duplicateOps(b, ids);
-  applyOps(b.id, ops, ids.length > 1 ? 'Duplicar nodos' : 'Duplicar nodo', { select: 'created' });
+  run(b, ops, ids.length > 1 ? 'Duplicar selección' : 'Duplicar', { select: 'created' });
 }
 
 function selectAll() {
-  const b = activeBoard();
-  if (b && b.type === 'nodemap') setSelection([...b.nodes.map((n) => n.id), ...b.edges.map((e) => e.id)]);
+  const b = current();
+  if (!b) return;
+  setSelection(b.type === 'nodemap' ? [...b.nodes.map((n) => n.id), ...b.edges.map((e) => e.id)] : b.items.map((i) => i.id));
 }
 
-function nudge(dx: number, dy: number) {
+function nudge(dx: number, dy: number, big: boolean) {
   const s = store.get();
-  const b = activeBoard(s);
+  const b = current();
+  if (!b) return;
+  if (b.type === 'nodemap') {
+    const step = big ? 40 : 8;
+    const nodes = b.nodes.filter((n) => s.selection.includes(n.id));
+    if (nodes.length) applyOps(b.id, nodes.map((n) => ({ op: 'update_node' as const, id: n.id, x: n.x + dx * step, y: n.y + dy * step })), 'Mover nodos', { coalesceKey: 'nudge' });
+  } else if (dx) {
+    const days = dx * (big ? 7 : 1);
+    const items = b.items.filter((i) => s.selection.includes(i.id));
+    if (items.length)
+      applyOps(b.id, items.map((i) => (i.kind === 'milestone' ? { op: 'update_item' as const, id: i.id, date: addDays(i.start, days) } : { op: 'update_item' as const, id: i.id, start: addDays(i.start, days), end: addDays(i.end, days) })), 'Mover fechas', { coalesceKey: 'nudge' });
+  }
+}
+
+function groupSelection() {
+  const s = store.get();
+  const b = current();
   if (!b || b.type !== 'nodemap') return;
   const nodes = b.nodes.filter((n) => s.selection.includes(n.id));
-  if (nodes.length) applyOps(b.id, nodes.map((n) => ({ op: 'update_node' as const, id: n.id, x: n.x + dx, y: n.y + dy })), 'Mover nodos', { coalesceKey: 'nudge' });
+  if (!nodes.length) return toast('Selecciona uno o más nodos para agruparlos.');
+  const res = run(b, [{ op: 'add_group', label: 'Grupo', nodeIds: nodes.map((n) => n.id) }], 'Agrupar');
+  if (res?.ok) setSelection(res.created);
+}
+
+function ungroupSelection() {
+  const s = store.get();
+  const b = current();
+  if (!b || b.type !== 'nodemap') return;
+  const ids = new Set<string>();
+  for (const id of s.selection) {
+    if (b.groups.some((g) => g.id === id)) ids.add(id);
+    const n = b.nodes.find((x) => x.id === id);
+    if (n?.groupId) ids.add(n.groupId);
+  }
+  run(b, [...ids].map((id) => ({ op: 'delete_group' as const, id })), 'Desagrupar');
+}
+
+function autoLayout(direction = layoutDirection) {
+  const b = current();
+  if (!b || b.type !== 'nodemap' || !b.nodes.length) return;
+  layoutDirection = direction;
+  run(b, [{ op: 'auto_layout', direction }], 'Distribución automática');
+  requestAnimationFrame(() => mapViewCommands.fit());
+}
+
+function addRoadmapItem(kind: 'task' | 'milestone' | 'phase') {
+  const b = current();
+  if (!b || b.type !== 'roadmap') return;
+  const { date, phaseId } = roadmapViewCommands.insertionPoint();
+  if (kind === 'phase') return run(b, [{ op: 'add_phase', name: `Fase ${b.phases.length + 1}` }], 'Añadir fase', { select: 'created' });
+  if (kind === 'milestone') return run(b, [{ op: 'add_milestone', name: 'Nuevo hito', date, phaseId }], 'Añadir hito', { select: 'created' });
+  return run(b, [{ op: 'add_task', name: 'Nueva tarea', start: date, end: addDays(date, 6), phaseId }], 'Añadir tarea', { select: 'created' });
 }
 
 export function runCommand(cmd: string, arg?: string) {
+  const isMap = current()?.type === 'nodemap';
   switch (cmd) {
     case 'new': return void newFile();
     case 'open': return void openFile();
@@ -55,10 +139,20 @@ export function runCommand(cmd: string, arg?: string) {
     case 'delete': return deleteSelection();
     case 'duplicate': return duplicateSelection();
     case 'select-all': return selectAll();
-    case 'add-node': return mapViewCommands.addNodeAtCenter();
-    case 'zoom-in': return mapViewCommands.zoomBy(1.2);
-    case 'zoom-out': return mapViewCommands.zoomBy(1 / 1.2);
-    case 'zoom-fit': return mapViewCommands.fit();
+    case 'find': return openSearch();
+    case 'add-node': return isMap ? mapViewCommands.addNodeAtCenter() : void addRoadmapItem('task');
+    case 'add-task': return void addRoadmapItem('task');
+    case 'add-milestone': return void addRoadmapItem('milestone');
+    case 'add-phase': return void addRoadmapItem('phase');
+    case 'add-map': return addNodeMapBoard();
+    case 'add-roadmap': return addRoadmapBoard();
+    case 'group': return groupSelection();
+    case 'ungroup': return ungroupSelection();
+    case 'layout': return autoLayout((arg as LayoutDirection) || layoutDirection);
+    case 'today': return roadmapViewCommands.today();
+    case 'zoom-in': return isMap ? mapViewCommands.zoomBy(1.2) : roadmapViewCommands.zoomBy(1.25);
+    case 'zoom-out': return isMap ? mapViewCommands.zoomBy(1 / 1.2) : roadmapViewCommands.zoomBy(1 / 1.25);
+    case 'zoom-fit': return isMap ? mapViewCommands.fit() : roadmapViewCommands.fit();
     case 'close-requested': return void requestClose();
   }
 }
@@ -71,27 +165,32 @@ function onKeyDown(e: KeyboardEvent) {
   if (store.get().confirm) return;
   const mod = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
-  // Atajos de archivo: funcionan también con el foco en un campo de texto.
+  // Atajos que funcionan también con el foco en un campo de texto.
   if (mod && k === 's') { e.preventDefault(); return runCommand(e.shiftKey ? 'save-as' : 'save'); }
   if (mod && k === 'o') { e.preventDefault(); return runCommand('open'); }
   if (mod && k === 'n') { e.preventDefault(); return runCommand('new'); }
+  if (mod && k === 'f') { e.preventDefault(); return runCommand('find'); }
   if (isField(e.target)) return; // En los campos, Ctrl+Z, Supr, etc. editan el texto.
   if (mod && k === 'z') { e.preventDefault(); return runCommand(e.shiftKey ? 'redo' : 'undo'); }
   if (mod && k === 'y') { e.preventDefault(); return runCommand('redo'); }
   if (mod && k === 'd') { e.preventDefault(); return runCommand('duplicate'); }
   if (mod && k === 'a') { e.preventDefault(); return runCommand('select-all'); }
+  if (mod && k === 'g') { e.preventDefault(); return runCommand(e.shiftKey ? 'ungroup' : 'group'); }
+  if (mod && k === 'l') { e.preventDefault(); return runCommand('layout'); }
   if (mod && (k === '+' || k === '=')) { e.preventDefault(); return runCommand('zoom-in'); }
   if (mod && k === '-') { e.preventDefault(); return runCommand('zoom-out'); }
   if (mod && k === '0') { e.preventDefault(); return runCommand('zoom-fit'); }
   if (mod) return;
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); return runCommand('delete'); }
   if (k === 'n') { e.preventDefault(); return runCommand('add-node'); }
-  if (k === 'escape') return setSelection([]);
-  const step = e.shiftKey ? 40 : 8;
-  if (k === 'arrowleft') { e.preventDefault(); return nudge(-step, 0); }
-  if (k === 'arrowright') { e.preventDefault(); return nudge(step, 0); }
-  if (k === 'arrowup') { e.preventDefault(); return nudge(0, -step); }
-  if (k === 'arrowdown') { e.preventDefault(); return nudge(0, step); }
+  if (k === 'escape') {
+    if (store.get().search.open) return closeSearch();
+    return setSelection([]);
+  }
+  if (k === 'arrowleft') { e.preventDefault(); return nudge(-1, 0, e.shiftKey); }
+  if (k === 'arrowright') { e.preventDefault(); return nudge(1, 0, e.shiftKey); }
+  if (k === 'arrowup') { e.preventDefault(); return nudge(0, -1, e.shiftKey); }
+  if (k === 'arrowdown') { e.preventDefault(); return nudge(0, 1, e.shiftKey); }
 }
 
 export function App() {
@@ -117,6 +216,8 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const isMap = board?.type === 'nodemap';
+
   return (
     <div className="app">
       <header className="toolbar">
@@ -133,20 +234,30 @@ export function App() {
           <button className="btn icon" disabled={!canUndo} onClick={() => runCommand('undo')} title={`Deshacer${undoLabel ? `: ${undoLabel}` : ''} (Ctrl+Z)`} data-testid="btn-undo">↶</button>
           <button className="btn icon" disabled={!canRedo} onClick={() => runCommand('redo')} title={`Rehacer${redoLabel ? `: ${redoLabel}` : ''} (Ctrl+Y)`} data-testid="btn-redo">↷</button>
         </div>
-        {board?.type === 'nodemap' && (
+        {isMap ? (
           <div className="tb-group">
             <button className="btn accent" onClick={() => runCommand('add-node')} title="Añadir nodo (N)" data-testid="btn-add-node">+ Nodo</button>
-            <button className="btn" disabled={!hasSelection} onClick={() => runCommand('duplicate')} title="Duplicar (Ctrl+D)">Duplicar</button>
-            <button className="btn" disabled={!hasSelection} onClick={() => runCommand('delete')} title="Eliminar (Supr)">Eliminar</button>
+            <button className="btn" onClick={() => runCommand('group')} disabled={!hasSelection} title="Agrupar (Ctrl+G)">Agrupar</button>
+            <LayoutButton />
           </div>
-        )}
-        {board?.type === 'nodemap' && (
+        ) : board ? (
           <div className="tb-group">
-            <button className="btn icon" onClick={() => runCommand('zoom-out')} title="Alejar (Ctrl+-)">−</button>
-            <button className="btn icon" onClick={() => runCommand('zoom-in')} title="Acercar (Ctrl++)">+</button>
-            <button className="btn" onClick={() => runCommand('zoom-fit')} title="Ajustar a la ventana (Ctrl+0)">Ajustar</button>
+            <button className="btn accent" onClick={() => runCommand('add-task')} title="Añadir tarea (N)" data-testid="btn-add-task">+ Tarea</button>
+            <button className="btn" onClick={() => runCommand('add-milestone')} title="Añadir hito" data-testid="btn-add-milestone">+ Hito</button>
+            <button className="btn" onClick={() => runCommand('add-phase')} title="Añadir fase" data-testid="btn-add-phase">+ Fase</button>
           </div>
-        )}
+        ) : null}
+        <div className="tb-group">
+          <button className="btn" disabled={!hasSelection} onClick={() => runCommand('duplicate')} title="Duplicar (Ctrl+D)">Duplicar</button>
+          <button className="btn" disabled={!hasSelection} onClick={() => runCommand('delete')} title="Eliminar (Supr)">Eliminar</button>
+        </div>
+        <div className="tb-group">
+          <button className="btn icon" onClick={() => runCommand('zoom-out')} title="Alejar (Ctrl+-)">−</button>
+          <button className="btn icon" onClick={() => runCommand('zoom-in')} title="Acercar (Ctrl++)">+</button>
+          <button className="btn" onClick={() => runCommand('zoom-fit')} title="Ajustar a la ventana (Ctrl+0)">Ajustar</button>
+          {!isMap && board && <button className="btn" onClick={() => runCommand('today')} title="Ir a hoy">Hoy</button>}
+          <button className="btn icon" onClick={() => runCommand('find')} title="Buscar (Ctrl+F)" data-testid="btn-find">⌕</button>
+        </div>
         <div className="tb-spacer" />
         <div className="file-indicator" title={filePath ?? 'Sin guardar'} data-testid="file-indicator">
           {fileName(filePath)}
@@ -157,17 +268,12 @@ export function App() {
       <BoardTabs />
 
       <main className="workspace">
-        {board?.type === 'nodemap' ? (
-          <>
-            <NodeMapView board={board as NodeMapBoard} />
-            <PropertiesPanel board={board as NodeMapBoard} />
-          </>
-        ) : board ? (
-          <div className="placeholder">
-            <div className="empty-title">Hoja de ruta «{board.name}»</div>
-            <p>La vista de línea temporal llegará en la siguiente fase. El contenido de este tablero se conserva intacto al guardar.</p>
-          </div>
-        ) : null}
+        <div className="canvas-wrap">
+          {board?.type === 'nodemap' && <NodeMapView board={board} />}
+          {board?.type === 'roadmap' && <RoadmapView board={board} />}
+          <SearchBar />
+        </div>
+        {board && <PropertiesPanel board={board} />}
       </main>
 
       <footer className="statusbar">
@@ -182,6 +288,55 @@ export function App() {
   );
 }
 
+function LayoutButton() {
+  const [open, setOpen] = useState(false);
+  const dirs: [LayoutDirection, string][] = [['LR', 'De izquierda a derecha'], ['TB', 'De arriba abajo'], ['RL', 'De derecha a izquierda'], ['BT', 'De abajo arriba']];
+  return (
+    <div className="split">
+      <button className="btn" onClick={() => runCommand('layout')} title="Distribución automática (Ctrl+L)" data-testid="btn-layout">Distribuir</button>
+      <button className="btn caret" onClick={() => setOpen(!open)} title="Dirección de la distribución">▾</button>
+      {open && (
+        <div className="menu" onMouseLeave={() => setOpen(false)}>
+          {dirs.map(([d, label]) => (
+            <button key={d} className="menu-item" onClick={() => (setOpen(false), runCommand('layout', d))}>{label}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SearchBar() {
+  const search = useStore((s) => s.search);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (search.open) {
+      ref.current?.focus();
+      ref.current?.select();
+    }
+  }, [search.open]);
+  if (!search.open) return null;
+  return (
+    <div className="searchbar" data-testid="searchbar">
+      <input
+        ref={ref}
+        data-testid="search-input"
+        placeholder="Buscar en el tablero…"
+        value={search.query}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') stepSearch(e.shiftKey ? -1 : 1);
+          if (e.key === 'Escape') closeSearch();
+        }}
+      />
+      <span className="search-count" data-testid="search-count">{search.query ? (search.hits.length ? `${search.current + 1} de ${search.hits.length}` : 'Sin resultados') : ''}</span>
+      <button className="btn icon" onClick={() => stepSearch(-1)} disabled={!search.hits.length} title="Anterior (Mayús+Enter)">↑</button>
+      <button className="btn icon" onClick={() => stepSearch(1)} disabled={!search.hits.length} title="Siguiente (Enter)">↓</button>
+      <button className="btn icon" onClick={() => closeSearch()} title="Cerrar (Esc)">×</button>
+    </div>
+  );
+}
+
 function BoardTabs() {
   const boards = useStore((s) => s.doc.boards);
   const activeId = useStore((s) => s.activeBoardId);
@@ -189,7 +344,7 @@ function BoardTabs() {
   return (
     <nav className="tabs" data-testid="board-tabs">
       {boards.map((b) => (
-        <div key={b.id} className={`tab ${b.id === activeId ? 'active' : ''}`} onClick={() => setActiveBoard(b.id)} onDoubleClick={() => setRenaming(b.id)} title="Doble clic para renombrar">
+        <div key={b.id} className={`tab ${b.id === activeId ? 'active' : ''}`} data-board-id={b.id} onClick={() => setActiveBoard(b.id)} onDoubleClick={() => setRenaming(b.id)} title="Doble clic para renombrar">
           <span className="tab-kind">{b.type === 'nodemap' ? '◇' : '▭'}</span>
           {renaming === b.id ? (
             <input
@@ -213,7 +368,8 @@ function BoardTabs() {
           )}
         </div>
       ))}
-      <button className="tab-add" onClick={() => addNodeMapBoard()} title="Nuevo mapa de nodos">+ Mapa</button>
+      <button className="tab-add" onClick={() => runCommand('add-map')} title="Nuevo mapa de nodos" data-testid="btn-add-map">+ Mapa</button>
+      <button className="tab-add" onClick={() => runCommand('add-roadmap')} title="Nueva hoja de ruta" data-testid="btn-add-roadmap">+ Hoja de ruta</button>
     </nav>
   );
 }
@@ -243,16 +399,14 @@ function ConfirmDialog() {
   if (!req) return null;
   return (
     <div className="modal-backdrop">
-      <div className="modal" role="dialog" aria-modal="true">
+      <div className="modal" role="dialog" aria-modal="true" data-testid="confirm-dialog">
         <h3>{req.title}</h3>
         <p>{req.message}</p>
         <div className="modal-actions">
-          <button className="btn" onClick={() => req.resolve(false)}>Cancelar</button>
-          <button className={`btn ${req.danger ? 'danger' : 'accent'}`} autoFocus onClick={() => req.resolve(true)}>{req.confirmLabel}</button>
+          <button className="btn" onClick={() => req.resolve(false)} data-testid="confirm-cancel">{req.cancelLabel ?? 'Cancelar'}</button>
+          <button className={`btn ${req.danger ? 'danger' : 'accent'}`} autoFocus onClick={() => req.resolve(true)} data-testid="confirm-ok">{req.confirmLabel}</button>
         </div>
       </div>
     </div>
   );
 }
-
-export { toast };

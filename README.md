@@ -2,14 +2,15 @@
 
 Aplicación de escritorio para Windows para crear y editar hojas de ruta y mapas visuales de proyectos. Funciona sin conexión a internet.
 
-> **Estado: fase 1 de 4.** Esta versión incluye la ventana de escritorio, el editor de mapas de nodos con conexiones y el guardado y la apertura de archivos `.hitonexo`. Consulta [Qué queda pendiente](#qué-queda-pendiente).
+> **Estado: fase 2 de 4.** Incluye el editor de mapas de nodos y el de hojas de ruta (línea temporal), grupos, distribución automática, búsqueda, recuperación tras un cierre inesperado y el guardado y la apertura de archivos `.hitonexo`. Consulta [Qué queda pendiente](#qué-queda-pendiente).
 
-![Mapa del proyecto de ejemplo](tests/e2e/screenshots/2-lanzamiento.png)
+![Hoja de ruta del proyecto de ejemplo](tests/e2e/screenshots/3-hoja-de-ruta.png)
 
 ## Tecnología
 
 - **Electron** (ventana de escritorio, diálogos nativos, acceso a archivos).
-- **React + TypeScript** para la interfaz, compilada con **Vite**. El lienzo se dibuja en SVG.
+- **React + TypeScript** para la interfaz, compilada con **Vite**. Los tableros se dibujan en SVG.
+- **dagre** para la distribución automática de los mapas.
 - Sin dependencias de red: todo el código y los recursos van empaquetados.
 
 ## Ejecutar la app
@@ -40,32 +41,45 @@ Si HitoNexo ya está abierto, el archivo se abre en la misma ventana (instancia 
 | `npm run build` | Compila la interfaz. |
 | `npm run dev` | Recompila la interfaz al guardar cambios (abre la app aparte con `npx electron .` y reiníciala para ver los cambios). |
 | `npm run typecheck` | Comprueba los tipos de TypeScript. |
-| `npm test` | Pruebas unitarias del formato, las operaciones y la escritura atómica. |
-| `npm run e2e` | Prueba de extremo a extremo con la app real (ver más abajo). |
+| `npm test` | Pruebas unitarias del formato, el motor de operaciones y la escritura atómica. |
+| `npm run e2e` | Pruebas de extremo a extremo con la app real (ver más abajo). |
 
-## Uso del mapa de nodos
+## Proyectos y tableros
+
+Un proyecto contiene varios tableros, en pestañas. **+ Mapa** y **+ Hoja de ruta** añaden uno; doble clic en la pestaña para renombrarlo; × para eliminarlo (se puede deshacer). El panel derecho muestra siempre las propiedades de lo seleccionado o, sin selección, del tablero.
+
+Comunes a los dos tipos: selección múltiple (Ctrl o Mayús + clic, arrastrar en vacío para seleccionar por área, Ctrl+A), duplicar (Ctrl+D), eliminar (Supr), buscar (Ctrl+F; Enter y Mayús+Enter recorren los resultados), zoom (Ctrl + rueda, Ctrl + `+`/`-`, **Ajustar** con Ctrl+0), desplazamiento (rueda, botón central o derecho arrastrando) y deshacer/rehacer (Ctrl+Z / Ctrl+Y). Cada acción es un paso; escribir seguido en un campo cuenta como uno.
+
+### Mapa de nodos
 
 | Acción | Cómo |
 |---|---|
-| Añadir nodo | Botón **+ Nodo**, tecla `N` o doble clic en el lienzo. |
-| Editar título | Doble clic en el nodo, o en el panel lateral. |
-| Conectar | Pasa el ratón por un nodo y arrastra desde su punto (●) hasta otro nodo. Si lo sueltas en vacío, se crea un nodo nuevo ya conectado. |
-| Etiqueta y estilo de la conexión | Haz clic en la línea y edítala en el panel lateral (etiqueta, continua/discontinua, flechas, invertir sentido). |
-| Mover | Arrastra el nodo (o la selección). Flechas del teclado para ajustar; con Mayús, pasos más largos. |
-| Selección múltiple | Ctrl o Mayús + clic, arrastrar en vacío para seleccionar por área, Ctrl+A para todo. |
-| Duplicar / eliminar | Ctrl+D / Supr. Duplicar copia también las conexiones entre los nodos duplicados. |
-| Zoom | Ctrl + rueda, Ctrl + `+` / `-`, botones − / +. **Ajustar** (Ctrl+0) encuadra todo el mapa. |
-| Desplazar | Rueda del ratón, botón central o derecho arrastrando, o Espacio + arrastrar. |
-| Deshacer / rehacer | Ctrl+Z / Ctrl+Y (o Ctrl+Mayús+Z). Cada acción es un paso; escribir seguido en un campo cuenta como uno. |
-| Tableros | Pestañas superiores: **+ Mapa** añade uno, doble clic para renombrar, × para eliminar (se puede deshacer). |
-| Propiedades | El panel derecho muestra el nodo, la conexión o la selección actual: título, descripción, color, forma, posición y tamaño. |
+| Añadir nodo | **+ Nodo**, tecla `N` o doble clic en el lienzo. |
+| Editar título | Doble clic en el nodo, o en el panel lateral (también descripción, color, forma, tamaño y grupo). |
+| Conectar | Arrastra desde el punto ● de un nodo hasta otro. Si lo sueltas en vacío, se crea un nodo nuevo ya conectado. |
+| Etiqueta y estilo de la conexión | Haz clic en la línea: etiqueta, continua/discontinua, flechas, invertir sentido. |
+| Mover | Arrastra el nodo o la selección; flechas del teclado (Mayús: pasos largos). Espacio + arrastrar desplaza el lienzo. |
+| Agrupar | Selecciona nodos y pulsa **Agrupar** (Ctrl+G). Arrastrar el título del grupo mueve a todos sus nodos. Ctrl+Mayús+G desagrupa. |
+| Distribución automática | **Distribuir** (Ctrl+L) ordena el mapa por capas siguiendo las conexiones; ▾ elige la dirección. Respeta los grupos y se deshace en un paso. También se puede distribuir solo la selección o un grupo desde el panel. |
+
+### Hoja de ruta
+
+| Acción | Cómo |
+|---|---|
+| Fases | **+ Fase**. Las tareas se agrupan bajo su fase; ▼/▶ pliega y despliega. En el panel: nombre, color y orden. |
+| Tareas e hitos | **+ Tarea**, **+ Hito**, o doble clic en la línea temporal (crea una tarea en esa fecha y fase). |
+| Ajustar fechas | Arrastra la barra para mover inicio y fin; arrastra un extremo para cambiar solo esa fecha; ← → mueven 1 día (Mayús: 1 semana). También desde el panel. |
+| Estado y progreso | En el panel: pendiente, en curso, hecha o bloqueada; progreso en %, responsable y notas. |
+| Dependencias | Arrastra desde el punto ● del final de una barra hasta otra, o usa «Depende de» en el panel. Una dependencia que crearía un ciclo se rechaza. Las flechas en rojo discontinuo avisan de que una tarea empieza antes de que termine su predecesora. |
+| Zoom temporal | Ctrl + rueda (centrado en el puntero), − / +, **Ajustar** encuadra todo el plan, **Hoy** va a la fecha actual. |
 
 ## Archivos `.hitonexo`
 
 - **Nuevo** (Ctrl+N), **Abrir** (Ctrl+O), **Guardar** (Ctrl+S), **Guardar como** (Ctrl+Mayús+S).
 - El título de la ventana muestra el archivo y un `•` si hay cambios sin guardar.
 - Al cerrar, abrir o crear otro proyecto con cambios pendientes, HitoNexo pregunta **Guardar / No guardar / Cancelar**. Cancelar deja la ventana y el trabajo tal cual.
-- El guardado es **atómico**: se escribe un temporal, se fuerza a disco y se renombra sobre el archivo. Si algo falla, el archivo anterior no se toca.
+- **Guardado atómico**: se escribe un temporal, se fuerza a disco y se renombra sobre el archivo. Si algo falla, el archivo anterior no se toca.
+- **Recuperación tras un cierre inesperado**: mientras haya cambios sin guardar, HitoNexo guarda cada pocos segundos una copia de la sesión en `%APPDATA%\HitoNexo\recovery\`. Si la app se cierra de golpe (corte de luz, proceso terminado), al volver a abrirla ofrece **Recuperar** o **Descartar**. Al guardar o cerrar normalmente, la copia se borra.
 - Un archivo dañado o con referencias rotas se rechaza con un mensaje que indica el campo exacto; el proyecto abierto no se pierde.
 - Formato documentado en [docs/FORMATO.md](docs/FORMATO.md). Ejemplo: [samples/Lanzamiento.hitonexo](samples/Lanzamiento.hitonexo) (un mapa de nodos y una hoja de ruta).
 
@@ -74,73 +88,59 @@ Si HitoNexo ya está abierto, el archivo se abre en la misma ventana (instancia 
 ### Automáticas
 
 ```powershell
-npm test        # 12 pruebas unitarias
-npm run e2e     # 15 comprobaciones con la app real (en Linux sin pantalla: xvfb-run -a npm run e2e)
+npm test        # 21 pruebas unitarias
+npm run e2e     # 29 comprobaciones con la app real (en Linux sin pantalla: xvfb-run -a npm run e2e)
 ```
 
-La prueba `tests/e2e/run-e2e.mjs` abre HitoNexo con Playwright, simula los diálogos nativos de guardar/abrir y comprueba:
+`tests/e2e/fase1.mjs` y `tests/e2e/fase2.mjs` abren HitoNexo con Playwright, simulan los diálogos nativos y comprueban, entre otras cosas:
 
-1. La ventana se abre con el título HitoNexo.
-2. Se crean nodos con el botón y con doble clic, y se edita su título.
-3. Arrastrar desde el punto de un nodo hasta otro crea una conexión; se le pone una etiqueta.
-4. Mover un nodo; deshacer y rehacer recorren cada paso por separado.
-5. Ctrl+A y Ctrl+D duplican nodos y conexiones; se deshace en un solo paso.
-6. Ctrl+S guarda como `Mi mapa.hitonexo` (añade la extensión), JSON válido y sin temporales.
-7. Cerrar con cambios pendientes pregunta; **Cancelar** mantiene ventana y trabajo; **No guardar** cierra sin tocar el archivo.
-8. Abrir la app pasando la ruta del archivo (lo que hace el doble clic) recupera nodos, conexión, etiqueta, posiciones e ids.
-9. Con la app abierta, abrir otro `.hitonexo` lo carga en la misma ventana.
-10. Guardar como conserva íntegro `Lanzamiento.hitonexo`, incluida la hoja de ruta que aún no tiene editor.
-11. Un archivo con una conexión a un nodo inexistente muestra un error claro y no sustituye el proyecto abierto.
+- **Flujo 1 de la especificación**: crear a mano una hoja de ruta (fase, dos tareas, un hito), mover una barra una semana arrastrándola, alargar otra desde su extremo, crear dependencias arrastrando y desde el panel, guardar como `Plan.hitonexo` y reabrirlo pasando la ruta a la app (lo que hace el doble clic): fechas, fases y dependencias idénticas.
+- Mapa: crear y conectar nodos, etiquetas, mover, deshacer y rehacer paso a paso, duplicar, agrupar, mover un grupo, distribución automática deshacible en un paso.
+- Búsqueda en mapas y hojas de ruta.
+- Cierre con cambios pendientes (Cancelar conserva todo; No guardar no toca el archivo).
+- Recuperación: se mata el proceso con cambios sin guardar y, al reabrir, se ofrece y se recupera la sesión.
+- Instancia única, archivo dañado, ids y posiciones estables al reabrir.
 
 Las capturas quedan en `tests/e2e/screenshots/`.
 
 ### A mano (Windows)
 
-1. `npm start`. Pulsa **+ Nodo**, escribe `Inicio` y Enter. Haz doble clic en otra zona, escribe `Fin` y Enter.
-2. Pasa el ratón por *Inicio*, arrastra desde su punto ● hasta *Fin*. Haz clic en la flecha y escribe una etiqueta en el panel.
-3. Ctrl+S, guarda como `Prueba.hitonexo`. Cierra la ventana.
-4. `npx electron . "C:\ruta\a\Prueba.hitonexo"`: los nodos, la conexión y su etiqueta aparecen igual. (Tras la fase 4, bastará con hacer doble clic en el archivo.)
-5. Mueve un nodo e intenta cerrar: elige **Cancelar** y comprueba que todo sigue ahí.
+1. `npm start`. Pulsa **+ Hoja de ruta**, **+ Fase**, y dos veces **+ Tarea**. Arrastra la segunda barra unos días a la derecha.
+2. Arrastra desde el punto ● del final de la primera barra hasta la segunda: aparece la flecha de dependencia.
+3. Ctrl+S, guarda como `Plan.hitonexo` y cierra.
+4. `npx electron . "C:\ruta\a\Plan.hitonexo"`: la hoja de ruta aparece con las mismas fechas y la dependencia. (Tras la fase 4, bastará con hacer doble clic en el archivo.)
+5. Haz un cambio, espera unos segundos y termina el proceso desde el Administrador de tareas. Al volver a abrir HitoNexo, elige **Recuperar**.
 
 ## Estructura del código
 
 ```
-electron/          Proceso principal: ventana, menús, diálogos, escritura atómica, instancia única
-  main.js
-  preload.js       Puente seguro (contextIsolation) entre la interfaz y el sistema
-  fileio.js        Escritura atómica y lectura de archivos
-src/model/         Modelo puro, sin dependencias de interfaz (reutilizable por la futura API)
+electron/          Proceso principal: ventana, menús, diálogos, escritura atómica, recuperación, instancia única
+src/model/         Modelo puro, sin dependencias de interfaz (lo reutilizará la API local)
   types.ts         Tipos del formato
   format.ts        Lectura, validación y serialización de .hitonexo
-  ops.ts           Operaciones validadas por lotes sobre el mapa (todo o nada)
+  ops.ts           Motor de operaciones por lotes, validadas todo o nada (mapas y hojas de ruta)
+  layout.ts        Distribución automática (dagre)
 src/renderer/      Interfaz React
-  store.ts         Estado, historial de deshacer/rehacer, revisiones
+  store.ts         Estado, historial de deshacer/rehacer, revisiones, búsqueda
   files.ts         Nuevo / abrir / guardar / cerrar con cambios pendientes
+  recovery.ts      Copia periódica de la sesión no guardada
   components/      Lienzo del mapa y panel de propiedades
+  roadmap/         Línea temporal (geometría, dibujo SVG compartido con la exportación, vista interactiva)
 samples/           Lanzamiento.hitonexo (generado con scripts/make-sample.mjs)
 docs/FORMATO.md    Especificación del formato
 tests/             Pruebas unitarias (Vitest) y de extremo a extremo (Playwright)
 ```
 
-Todas las ediciones, manuales o futuras de la IA, pasan por el mismo motor de operaciones (`src/model/ops.ts`), que valida el lote completo antes de aplicarlo y produce un único paso de deshacer.
+Todas las ediciones pasan por el mismo motor de operaciones (`src/model/ops.ts`), que valida el lote completo (fechas, referencias, ciclos) antes de aplicarlo y produce un único paso de deshacer.
 
 ## Qué queda pendiente
-
-Según la especificación completa, por fases:
-
-**Fase 2: línea temporal y resto del editor**
-- Vista de hoja de ruta: fases, tareas, hitos, fechas, estados y dependencias; agrupar por fase y ajustar fechas arrastrando. (El formato ya está definido y los datos se conservan.)
-- Mapa de nodos: agrupar nodos (el campo `groupId` ya existe), distribución automática y búsqueda.
-- Recuperación tras un cierre inesperado (copia de seguridad periódica de la sesión sin guardar).
-- Importación y exportación en JSON.
 
 **Fase 3: conexión con asistentes de IA**
 - API local en `127.0.0.1`, desactivada por defecto y protegida con token.
 - Adaptador MCP, configuración documentada y cliente de ejemplo.
 - Lotes de la IA validados (fechas, referencias y `revision` desactualizada), aplicados en vivo y deshacibles en un solo paso; confirmación en la app antes de eliminar o sustituir un tablero.
 
-**Fase 4: exportación e instalador**
+**Fase 4: exportación, importación e instalador**
 - Exportación a PNG y PDF del tablero completo, incluidos los elementos fuera de la vista.
+- Importación y exportación en JSON.
 - Instalador de Windows con el nombre HitoNexo, acceso en el menú Inicio y asociación de la extensión `.hitonexo` para abrir con doble clic.
-
-Ya preparado para esas fases: instancia única con apertura de archivos por argumento (lo que usará la asociación de archivos), `revision` por tablero, ids estables y el motor de lotes validados.

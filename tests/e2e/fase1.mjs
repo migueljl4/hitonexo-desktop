@@ -1,5 +1,5 @@
 // Prueba de extremo a extremo de la fase 1 con la app real (Electron + Playwright).
-// Uso: npm run build && npm run e2e   (en Linux sin pantalla: xvfb-run -a npm run e2e)
+// Uso: npm run e2e   (en Linux sin pantalla: xvfb-run -a npm run e2e)
 import { _electron as electron } from 'playwright';
 import { mkdtempSync, readFileSync, readdirSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,7 +23,7 @@ async function launch(fileArg) {
     env: { ...process.env, HITONEXO_USER_DATA: userData },
   });
   const page = await app.firstWindow();
-  await page.waitForSelector('[data-testid="map-view"], .placeholder');
+  await page.waitForSelector('[data-testid="map-view"], [data-testid="roadmap-view"]');
   await page.setViewportSize?.({ width: 1360, height: 860 }).catch(() => {});
   return { app, page };
 }
@@ -199,7 +199,8 @@ await page.screenshot({ path: join(shots, '2-lanzamiento.png') });
 
 // La pestaña de la hoja de ruta existe y su contenido se conserva al guardar.
 await page.click('.tab:has-text("Hoja de ruta")');
-await page.waitForSelector('.placeholder');
+await page.waitForSelector('[data-testid="roadmap-view"]');
+await page.screenshot({ path: join(shots, '3-hoja-de-ruta.png') });
 await page.click('.tab:has-text("Mapa del lanzamiento")');
 await app.evaluate(({ dialog }, p) => {
   dialog.showSaveDialog = async () => ({ canceled: false, filePath: p });

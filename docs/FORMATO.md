@@ -68,7 +68,7 @@ Todos los proyectos, tableros, nodos, conexiones, grupos, fases, tareas, hitos y
 | `width`, `height` | número | 180 × 72 | Mínimo 40 × 30. |
 | `color` | `#RRGGBB` | `#e8c547` | Color del borde. |
 | `shape` | `rect` \| `rounded` \| `ellipse` \| `diamond` | `rounded` | |
-| `groupId` | id \| `null` | `null` | Grupo al que pertenece (la edición de grupos llega en una fase posterior). |
+| `groupId` | id \| `null` | `null` | Grupo al que pertenece. El rectángulo del grupo se calcula a partir de sus nodos. |
 
 **Conexión (`edges`)**
 
@@ -84,7 +84,7 @@ Todos los proyectos, tableros, nodos, conexiones, grupos, fases, tareas, hitos y
 
 ## Tablero `roadmap` (hoja de ruta)
 
-El editor de línea temporal llega en la fase 2, pero el esquema ya está definido: HitoNexo valida estos tableros al abrir y los conserva intactos al guardar.
+Las fases se muestran en el orden de `phases`; dentro de cada fase, las tareas siguen el orden de `items`. Una fase con `"collapsed": true` aparece plegada.
 
 ```json
 {

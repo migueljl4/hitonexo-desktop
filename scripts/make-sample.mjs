@@ -45,7 +45,7 @@ const doc = {
       ],
       items: [
         item('tsk_alcance', 'task', 'phs_preparacion', 'Cerrar alcance', '2027-01-04', '2027-01-15', 'done', 100, 'Producto'),
-        item('tsk_diseno', 'task', 'phs_preparacion', 'Diseño final', '2027-01-11', '2027-01-29', 'in_progress', 60, 'Diseño'),
+        item('tsk_diseno', 'task', 'phs_preparacion', 'Diseño final', '2027-01-18', '2027-01-29', 'in_progress', 60, 'Diseño'),
         item('mil_beta', 'milestone', 'phs_beta', 'Beta privada abierta', '2027-02-01', '2027-02-01', 'todo'),
         item('tsk_feedback', 'task', 'phs_beta', 'Recoger feedback', '2027-02-01', '2027-02-19', 'todo', 0, 'Soporte'),
         item('tsk_campana', 'task', 'phs_salida', 'Campaña de lanzamiento', '2027-02-15', '2027-03-05', 'todo', 0, 'Marketing'),

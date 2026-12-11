@@ -110,10 +110,27 @@ function buildMenu() {
         { role: 'copy', label: 'Copiar' },
         { role: 'paste', label: 'Pegar' },
         { type: 'separator' },
-        item('Añadir nodo', 'add-node', 'N'),
         item('Duplicar', 'duplicate', 'CmdOrCtrl+D'),
         item('Eliminar selección', 'delete', 'Delete'),
         item('Seleccionar todo', 'select-all', 'CmdOrCtrl+A'),
+        { type: 'separator' },
+        item('Buscar…', 'find', 'CmdOrCtrl+F'),
+      ],
+    },
+    {
+      label: '&Insertar',
+      submenu: [
+        item('Nuevo mapa de nodos', 'add-map'),
+        item('Nueva hoja de ruta', 'add-roadmap'),
+        { type: 'separator' },
+        item('Nodo (mapa)', 'add-node', 'N'),
+        item('Agrupar nodos', 'group', 'CmdOrCtrl+G'),
+        item('Desagrupar', 'ungroup', 'CmdOrCtrl+Shift+G'),
+        item('Distribución automática', 'layout', 'CmdOrCtrl+L'),
+        { type: 'separator' },
+        item('Tarea (hoja de ruta)', 'add-task'),
+        item('Hito (hoja de ruta)', 'add-milestone'),
+        item('Fase (hoja de ruta)', 'add-phase'),
       ],
     },
     {
@@ -122,6 +139,7 @@ function buildMenu() {
         item('Acercar', 'zoom-in', 'CmdOrCtrl+Plus'),
         item('Alejar', 'zoom-out', 'CmdOrCtrl+-'),
         item('Ajustar a la ventana', 'zoom-fit', 'CmdOrCtrl+0'),
+        item('Ir a hoy (hoja de ruta)', 'today'),
         { type: 'separator' },
         { role: 'togglefullscreen', label: 'Pantalla completa' },
         ...(app.isPackaged ? [] : [{ role: 'toggleDevTools', label: 'Herramientas de desarrollo' }]),
@@ -152,11 +170,28 @@ ipcMain.on('app:version', (e) => {
   e.returnValue = app.getVersion();
 });
 
-ipcMain.handle('app:renderer-ready', () => {
+const recoveryFile = () => path.join(app.getPath('userData'), 'recovery', 'session.json');
+
+ipcMain.handle('app:renderer-ready', async () => {
   rendererReady = true;
   const openFile = pendingOpen;
   pendingOpen = null;
-  return { openFile };
+  let recovery = null;
+  try {
+    const raw = JSON.parse(await fs.promises.readFile(recoveryFile(), 'utf8'));
+    if (raw && typeof raw.content === 'string') recovery = { filePath: raw.filePath || null, content: raw.content, savedAt: raw.savedAt };
+  } catch {}
+  return { openFile, recovery };
+});
+
+ipcMain.handle('recovery:write', async (_e, content, filePath) => {
+  if (typeof content !== 'string') return;
+  await fs.promises.mkdir(path.dirname(recoveryFile()), { recursive: true });
+  await writeFileAtomic(recoveryFile(), JSON.stringify({ filePath: filePath || null, savedAt: new Date().toISOString(), content }));
+});
+
+ipcMain.handle('recovery:clear', async () => {
+  await fs.promises.unlink(recoveryFile()).catch(() => {});
 });
 
 ipcMain.on('app:set-title', (_e, title, dirty) => {

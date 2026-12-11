@@ -11,5 +11,7 @@ contextBridge.exposeInMainWorld('hitonexo', {
   setTitle: (title, dirty) => ipcRenderer.send('app:set-title', title, dirty),
   confirmClose: () => ipcRenderer.send('app:confirm-close'),
   rendererReady: () => ipcRenderer.invoke('app:renderer-ready'),
+  writeRecovery: (content, filePath) => ipcRenderer.invoke('recovery:write', content, filePath),
+  clearRecovery: () => ipcRenderer.invoke('recovery:clear'),
   onCommand: (cb) => ipcRenderer.on('app:command', (_e, cmd, arg) => cb(cmd, arg)),
 });

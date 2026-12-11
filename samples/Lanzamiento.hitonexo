@@ -235,7 +235,7 @@
           "kind": "task",
           "phaseId": "phs_preparacion",
           "name": "Diseño final",
-          "start": "2027-01-11",
+          "start": "2027-01-18",
           "end": "2027-01-29",
           "status": "in_progress",
           "progress": 60,
