@@ -1,4 +1,41 @@
+# Dependencias
 node_modules/
+
+# Compilación e instaladores
 dist/
 release/
+out/
+*.exe
+*.msi
+*.blockmap
+*.zip
+*.7z
+
+# Resultados de pruebas
+tests/e2e/screenshots/
+coverage/
+test-results/
+playwright-report/
+
+# Registros y temporales
+*.log
+npm-debug.log*
 *.tmp
+*.bak
+*~
+
+# Configuración local y secretos
+.env
+.env.*
+api.json
+*.pem
+*.pfx
+*.p12
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp

@@ -3,8 +3,30 @@
   "productName": "HitoNexo",
   "version": "0.1.0",
   "description": "HitoNexo: editor de hojas de ruta y mapas visuales de proyectos",
-  "author": "Miguel",
-  "license": "UNLICENSED",
+  "author": "Miguel (https://github.com/migueljl4)",
+  "homepage": "https://github.com/migueljl4/hitonexo-desktop#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/migueljl4/hitonexo-desktop.git"
+  },
+  "bugs": {
+    "url": "https://github.com/migueljl4/hitonexo-desktop/issues"
+  },
+  "keywords": [
+    "hoja-de-ruta",
+    "roadmap",
+    "mapa-mental",
+    "node-map",
+    "gantt",
+    "planificacion",
+    "electron",
+    "react",
+    "typescript",
+    "mcp",
+    "windows",
+    "offline"
+  ],
+  "license": "MIT",
   "private": true,
   "main": "electron/main.js",
   "scripts": {
@@ -37,7 +59,7 @@
   "build": {
     "appId": "com.hitonexo.desktop",
     "productName": "HitoNexo",
-    "copyright": "Miguel",
+    "copyright": "Copyright © 2026 Miguel (migueljl4)",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -65,7 +87,11 @@
       },
       {
         "from": "docs",
-        "to": "docs"
+        "to": "docs",
+        "filter": [
+          "**/*",
+          "!capturas/**"
+        ]
       }
     ],
     "fileAssociations": [
