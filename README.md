@@ -207,7 +207,7 @@ Todas las ediciones, manuales o de la IA, pasan por el mismo motor de operacione
 
 ## Estado y hoja de ruta
 
-HitoNexo está en su **primera versión pública (0.1.0)**. Las cuatro fases previstas están terminadas: editor de mapas y hojas de ruta, archivos `.hitonexo` con recuperación, conexión con asistentes de IA, exportación e instalador.
+HitoNexo va por la **versión 0.1.1**. Las cuatro fases previstas están terminadas (editor de mapas y hojas de ruta, archivos `.hitonexo` con recuperación, conexión con asistentes de IA, exportación e instalador) y la 0.1.1 añade la pantalla de inicio con proyectos recientes.
 
 Limitaciones conocidas:
 
