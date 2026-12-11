@@ -1,205 +1,209 @@
-# HitoNexo
+<p align="center">
+  <img src="build/icon.png" alt="Icono de HitoNexo" width="96" height="96">
+</p>
 
-Aplicación de escritorio para Windows para crear y editar hojas de ruta y mapas visuales de proyectos. Funciona sin conexión a internet.
+<h1 align="center">HitoNexo</h1>
 
-> **Estado: las 4 fases están terminadas.** Editor de mapas de nodos y de hojas de ruta (línea temporal), grupos, distribución automática, búsqueda, recuperación tras un cierre inesperado, archivos `.hitonexo`, conexión directa con asistentes de IA (API local + MCP), exportación a PNG/PDF/SVG/JSON, importación de JSON e instalador de Windows con la extensión `.hitonexo` asociada. Consulta [Limitaciones conocidas](#limitaciones-conocidas).
+<p align="center">
+  Hojas de ruta y mapas visuales de proyectos, en tu escritorio y sin conexión.<br>
+  Con un asistente de IA que puede trabajar contigo en el mismo tablero.
+</p>
 
-![Hoja de ruta del proyecto de ejemplo](tests/e2e/screenshots/3-hoja-de-ruta.png)
+<p align="center">
+  <a href="https://github.com/migueljl4/hitonexo-desktop/releases/latest"><img alt="Última versión" src="https://img.shields.io/github/v/release/migueljl4/hitonexo-desktop?label=versi%C3%B3n"></a>
+  <img alt="Windows" src="https://img.shields.io/badge/plataforma-Windows-0078D4">
+  <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-green"></a>
+</p>
 
-## Tecnología
+---
 
-- **Electron** (ventana de escritorio, diálogos nativos, acceso a archivos).
-- **React + TypeScript** para la interfaz, compilada con **Vite**. Los tableros se dibujan en SVG.
-- **dagre** para la distribución automática de los mapas.
-- Sin dependencias de red: todo el código y los recursos van empaquetados.
+HitoNexo es una aplicación de escritorio para Windows para planificar proyectos de forma visual. Un proyecto reúne varios **tableros**, que pueden ser **mapas de nodos** (ideas, dependencias, arquitectura) u **hojas de ruta** sobre una línea temporal (fases, tareas, hitos y dependencias). Todo se guarda en un único archivo `.hitonexo` que puedes copiar, versionar con Git o abrir con doble clic.
 
-## Instalar en Windows
+Funciona por completo sin internet. Si quieres, puedes activar una API local para que un asistente de IA compatible con **MCP** (como Claude Desktop) lea y edite el proyecto abierto mientras lo ves cambiar en pantalla, y deshacer cada uno de sus pasos con Ctrl+Z.
 
-1. Ejecuta `HitoNexo-Setup-0.1.0.exe` (lo genera `npm run dist:win` en `release/`).
-2. Windows SmartScreen puede avisar de que el instalador no está firmado: pulsa **Más información → Ejecutar de todas formas**.
-3. El instalador es para el usuario actual (no pide permisos de administrador) y deja elegir la carpeta. Por defecto instala en `%LOCALAPPDATA%\Programs\HitoNexo`.
-4. Crea los accesos **HitoNexo** en el menú Inicio y en el escritorio, y asocia la extensión `.hitonexo`: los proyectos se abren con doble clic y muestran el icono de HitoNexo en el Explorador.
-5. Se desinstala desde **Configuración → Aplicaciones → HitoNexo**; el desinstalador quita también la asociación.
+![Mapa de nodos del proyecto de ejemplo](docs/capturas/mapa-de-nodos.png)
 
-Con la app instalada, **Archivo → Abrir el proyecto de ejemplo** abre `Lanzamiento.hitonexo`.
+![Hoja de ruta del proyecto de ejemplo](docs/capturas/hoja-de-ruta.png)
 
-## Ejecutar desde el código
+## Contenido
 
-Necesitas [Node.js](https://nodejs.org) 20 o posterior (probado con Node 22).
+- [Funciones](#funciones)
+- [Descargar e instalar](#descargar-e-instalar)
+- [Uso básico](#uso-básico)
+- [Conectar un asistente de IA (MCP)](#conectar-un-asistente-de-ia-mcp)
+- [El formato `.hitonexo`](#el-formato-hitonexo)
+- [Compilar desde el código](#compilar-desde-el-código)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Estado y hoja de ruta](#estado-y-hoja-de-ruta)
+- [Licencia](#licencia)
 
-```powershell
-git clone https://github.com/migueljl4/hitonexo-desktop.git
-cd hitonexo-desktop
-npm install
-npm start
-```
+## Funciones
 
-`npm start` compila la interfaz en `dist/renderer` y abre la ventana de HitoNexo.
+- **Mapas de nodos**: nodos con forma, color y descripción; conexiones con etiqueta, flechas y estilo; grupos que se mueven juntos y **distribución automática** por capas.
+- **Hojas de ruta**: fases plegables, tareas, hitos, estados, progreso y responsables. Las fechas se ajustan arrastrando la barra o sus extremos, y las dependencias se crean arrastrando de una tarea a otra. HitoNexo avisa si una tarea empieza antes de que termine la anterior y rechaza los ciclos.
+- **Edición cómoda**: selección múltiple, duplicar, búsqueda (Ctrl+F), zoom, atajos de teclado y deshacer/rehacer ilimitado.
+- **Archivos seguros**: guardado atómico (un fallo nunca deja el archivo a medias) y **recuperación** de la sesión tras un cierre inesperado.
+- **Exportación** del tablero **completo**, no solo lo que se ve en pantalla, a PNG (doble resolución), PDF vectorial y SVG editable. Exportación e importación en JSON.
+- **Asistentes de IA**: API local en `127.0.0.1`, desactivada por defecto y protegida con token, y adaptador MCP sin dependencias. Cada cambio de la IA se valida entero antes de aplicarse y se deshace en un solo paso.
+- **Instalador para Windows** por usuario, sin permisos de administrador, con accesos directos y la extensión `.hitonexo` asociada.
 
-Para abrir directamente un proyecto (lo mismo que hace Windows al hacer doble clic con la app instalada):
+## Descargar e instalar
 
-```powershell
-npx electron . "samples\Lanzamiento.hitonexo"
-```
+1. Descarga `HitoNexo-Setup-<versión>.exe` desde la [página de Releases](https://github.com/migueljl4/hitonexo-desktop/releases/latest).
+2. Ejecútalo. El instalador todavía no está firmado, así que Windows SmartScreen puede avisar la primera vez: pulsa **Más información → Ejecutar de todas formas**.
+3. Elige la carpeta (por defecto `%LOCALAPPDATA%\Programs\HitoNexo`). Se crean accesos en el menú Inicio y en el escritorio, y los archivos `.hitonexo` se abren con doble clic.
 
-Si HitoNexo ya está abierto, el archivo se abre en la misma ventana (instancia única); si hay cambios sin guardar, primero pregunta.
+En la misma release encontrarás `Lanzamiento.hitonexo`, un proyecto de ejemplo con un mapa y una hoja de ruta. Con la app instalada también lo abres desde **Archivo → Abrir el proyecto de ejemplo**.
 
-### Otros comandos
+Para desinstalar: **Configuración → Aplicaciones → HitoNexo**. El desinstalador quita también la asociación de archivos.
 
-| Comando | Qué hace |
-|---|---|
-| `npm run build` | Compila la interfaz. |
-| `npm run dev` | Recompila la interfaz al guardar cambios (abre la app aparte con `npx electron .` y reiníciala para ver los cambios). |
-| `npm run typecheck` | Comprueba los tipos de TypeScript. |
-| `npm test` | Pruebas unitarias del formato, el motor de operaciones y la escritura atómica. |
-| `npm run e2e` | Pruebas de extremo a extremo con la app real (ver más abajo). |
-| `npm run ejemplo-mcp` | Cliente MCP de ejemplo contra la app abierta (ver [docs/MCP.md](docs/MCP.md)). |
-| `npm run dist:win` | Genera el instalador `release/HitoNexo-Setup-<versión>.exe` (NSIS, x64). Funciona en Windows y también en Linux o macOS sin Wine (ver `scripts/build-win.cjs`). |
-| (GitHub) | Al subir una etiqueta `vX.Y.Z` (con la misma versión que `package.json`), el workflow `.github/workflows/release.yml` compila el instalador en Windows y publica la release con el instalador, el ejemplo y el icono. También se puede lanzar a mano desde **Actions → Release → Run workflow**. Las notas salen de `docs/notas-version-X.Y.Z.md`. |
-| `npm run make-icons` | Regenera `build/icon.ico`, `build/file.ico` y los PNG a partir de los SVG de `build/icon-src/`. |
-| `npm run make-sample` | Regenera `samples/Lanzamiento.hitonexo`. |
+## Uso básico
 
-## Proyectos y tableros
-
-Un proyecto contiene varios tableros, en pestañas. **+ Mapa** y **+ Hoja de ruta** añaden uno; doble clic en la pestaña para renombrarlo; × para eliminarlo (se puede deshacer). El panel derecho muestra siempre las propiedades de lo seleccionado o, sin selección, del tablero.
-
-Comunes a los dos tipos: selección múltiple (Ctrl o Mayús + clic, arrastrar en vacío para seleccionar por área, Ctrl+A), duplicar (Ctrl+D), eliminar (Supr), buscar (Ctrl+F; Enter y Mayús+Enter recorren los resultados), zoom (Ctrl + rueda, Ctrl + `+`/`-`, **Ajustar** con Ctrl+0), desplazamiento (rueda, botón central o derecho arrastrando) y deshacer/rehacer (Ctrl+Z / Ctrl+Y). Cada acción es un paso; escribir seguido en un campo cuenta como uno.
+Un proyecto tiene varios tableros en pestañas. **+ Mapa** y **+ Hoja de ruta** añaden uno; doble clic en la pestaña lo renombra. El panel derecho muestra las propiedades de lo que tengas seleccionado y una chuleta de atajos.
 
 ### Mapa de nodos
 
 | Acción | Cómo |
 |---|---|
 | Añadir nodo | **+ Nodo**, tecla `N` o doble clic en el lienzo. |
-| Editar título | Doble clic en el nodo, o en el panel lateral (también descripción, color, forma, tamaño y grupo). |
+| Editar | Doble clic en el nodo para el título; el panel lateral para descripción, color, forma, tamaño y grupo. |
 | Conectar | Arrastra desde el punto ● de un nodo hasta otro. Si lo sueltas en vacío, se crea un nodo nuevo ya conectado. |
-| Etiqueta y estilo de la conexión | Haz clic en la línea: etiqueta, continua/discontinua, flechas, invertir sentido. |
-| Mover | Arrastra el nodo o la selección; flechas del teclado (Mayús: pasos largos). Espacio + arrastrar desplaza el lienzo. |
-| Agrupar | Selecciona nodos y pulsa **Agrupar** (Ctrl+G). Arrastrar el título del grupo mueve a todos sus nodos. Ctrl+Mayús+G desagrupa. |
-| Distribución automática | **Distribuir** (Ctrl+L) ordena el mapa por capas siguiendo las conexiones; ▾ elige la dirección. Respeta los grupos y se deshace en un paso. También se puede distribuir solo la selección o un grupo desde el panel. |
+| Estilo de la conexión | Haz clic en la línea: etiqueta, continua o discontinua, flechas, invertir sentido. |
+| Agrupar | Selecciona nodos y pulsa **Agrupar** (Ctrl+G). Arrastrar el título del grupo mueve todos sus nodos. |
+| Distribuir | **Distribuir** (Ctrl+L) ordena el mapa siguiendo las conexiones; ▾ elige la dirección. |
 
 ### Hoja de ruta
 
 | Acción | Cómo |
 |---|---|
-| Fases | **+ Fase**. Las tareas se agrupan bajo su fase; ▼/▶ pliega y despliega. En el panel: nombre, color y orden. |
-| Tareas e hitos | **+ Tarea**, **+ Hito**, o doble clic en la línea temporal (crea una tarea en esa fecha y fase). |
-| Ajustar fechas | Arrastra la barra para mover inicio y fin; arrastra un extremo para cambiar solo esa fecha; ← → mueven 1 día (Mayús: 1 semana). También desde el panel. |
-| Estado y progreso | En el panel: pendiente, en curso, hecha o bloqueada; progreso en %, responsable y notas. |
-| Dependencias | Arrastra desde el punto ● del final de una barra hasta otra, o usa «Depende de» en el panel. Una dependencia que crearía un ciclo se rechaza. Las flechas en rojo discontinuo avisan de que una tarea empieza antes de que termine su predecesora. |
-| Zoom temporal | Ctrl + rueda (centrado en el puntero), − / +, **Ajustar** encuadra todo el plan, **Hoy** va a la fecha actual. |
+| Fases | **+ Fase**. Las tareas se agrupan bajo su fase; ▼/▶ pliega y despliega. |
+| Tareas e hitos | **+ Tarea**, **+ Hito**, o doble clic en la línea temporal para crear una tarea en esa fecha. |
+| Fechas | Arrastra la barra para moverla o un extremo para cambiar solo esa fecha; ← → mueven un día (Mayús: una semana). |
+| Estado | En el panel: pendiente, en curso, hecha o bloqueada; progreso, responsable y notas. |
+| Dependencias | Arrastra desde el punto ● del final de una barra hasta otra, o usa «Depende de» en el panel. |
+| Zoom temporal | Ctrl + rueda, **Ajustar** para ver todo el plan, **Hoy** para ir a la fecha actual. |
 
-## Archivos `.hitonexo`
+### Atajos comunes
 
-- **Nuevo** (Ctrl+N), **Abrir** (Ctrl+O), **Guardar** (Ctrl+S), **Guardar como** (Ctrl+Mayús+S).
-- El título de la ventana muestra el archivo y un `•` si hay cambios sin guardar.
-- Al cerrar, abrir o crear otro proyecto con cambios pendientes, HitoNexo pregunta **Guardar / No guardar / Cancelar**. Cancelar deja la ventana y el trabajo tal cual.
-- **Guardado atómico**: se escribe un temporal, se fuerza a disco y se renombra sobre el archivo. Si algo falla, el archivo anterior no se toca.
-- **Recuperación tras un cierre inesperado**: mientras haya cambios sin guardar, HitoNexo guarda cada pocos segundos una copia de la sesión en `%APPDATA%\HitoNexo\recovery\`. Si la app se cierra de golpe (corte de luz, proceso terminado), al volver a abrirla ofrece **Recuperar** o **Descartar**. Al guardar o cerrar normalmente, la copia se borra.
-- Un archivo dañado o con referencias rotas se rechaza con un mensaje que indica el campo exacto; el proyecto abierto no se pierde.
-- Formato documentado en [docs/FORMATO.md](docs/FORMATO.md). Ejemplo: [samples/Lanzamiento.hitonexo](samples/Lanzamiento.hitonexo) (un mapa de nodos y una hoja de ruta).
-
-## Exportar e importar
-
-Menú **Exportar** de la barra (o **Archivo → Exportar tablero**):
-
-| Formato | Qué contiene |
+| | |
 |---|---|
-| **PNG** (Ctrl+E) | Imagen del tablero **completo** a doble resolución, aunque parte de él esté fuera de la vista o con zoom. |
-| **PDF** (Ctrl+P) | Una página del tamaño del tablero completo, en vectorial (el texto se puede seleccionar). |
-| **SVG** | Vectorial editable en Inkscape, Illustrator o Figma. |
-| **JSON del tablero** / **JSON del proyecto** | El tablero activo o el proyecto entero en el formato `.hitonexo`. |
+| Nuevo · Abrir · Guardar · Guardar como | Ctrl+N · Ctrl+O · Ctrl+S · Ctrl+Mayús+S |
+| Deshacer · Rehacer | Ctrl+Z · Ctrl+Y |
+| Seleccionar todo · Duplicar · Eliminar | Ctrl+A · Ctrl+D · Supr |
+| Buscar | Ctrl+F (Enter y Mayús+Enter recorren los resultados) |
+| Zoom · Ajustar a la vista | Ctrl + rueda o Ctrl + `+`/`-` · Ctrl+0 |
+| Exportar PNG · PDF | Ctrl+E · Ctrl+P |
 
-La exportación no depende de lo que se ve en pantalla: se dibuja de nuevo el tablero entero con su contenido real (en las hojas de ruta, todas las fases y fechas).
+Si cierras con cambios sin guardar, HitoNexo pregunta **Guardar / No guardar / Cancelar**. Mientras haya cambios pendientes guarda cada pocos segundos una copia en `%APPDATA%\HitoNexo\recovery\`; si la app se cierra de golpe, al volver a abrirla te ofrece **Recuperar**.
 
-**Archivo → Importar JSON…** añade tableros al proyecto abierto. Acepta un proyecto `.hitonexo`, un tablero exportado o el JSON estructurado de la API (el mismo que usan los asistentes de IA). Antes de importar valida fechas y referencias; si algún id coincide con uno existente se le da uno nuevo y se actualizan sus conexiones y dependencias. La importación es un único paso de deshacer.
+## Conectar un asistente de IA (MCP)
 
-## Icono
+HitoNexo puede dejar que un asistente de IA trabaje sobre **el proyecto que tienes abierto**: consultar los tableros, crear hojas de ruta y mapas a partir de una descripción, añadir o editar tareas, hitos, nodos y conexiones, o pedir una distribución automática. Los cambios aparecen al momento.
 
-El icono son tres hitos (rombos) unidos por una ruta ascendente. Los originales vectoriales están en [`build/icon-src/`](build/icon-src/): `hitonexo.svg` (aplicación) y `hitonexo-archivo.svg` (archivos `.hitonexo`), cada uno con una variante dibujada píxel a píxel para 16 px. `npm run make-icons` genera los `.ico` con los tamaños 16, 20, 24, 32, 40, 48, 64, 128 y 256 px. Se usan en la ventana y la barra de tareas, el ejecutable, el instalador y desinstalador, los accesos directos y los archivos `.hitonexo` del Explorador.
+![Mapa de arquitectura creado por un asistente de IA](docs/capturas/mapa-creado-por-ia.png)
 
-![Iconos de la aplicación y de los archivos, de 16 a 128 px](docs/iconos.png)
+1. En HitoNexo, pulsa **IA desactivada** en la barra superior y marca **Activar la API local**.
+2. Pulsa **Copiar configuración**: es la configuración MCP exacta para tu instalación.
+3. Pégala en tu cliente MCP. En Claude Desktop, en **Configuración → Desarrollador → Editar configuración** (`%APPDATA%\Claude\claude_desktop_config.json`), y reinicia el cliente.
 
-## Conexión con asistentes de IA
+Con la app instalada no necesitas Node.js: el propio `HitoNexo.exe` ejecuta el adaptador. La configuración queda así (con tus rutas):
 
-HitoNexo puede dejar que un asistente de IA lea y edite **el proyecto abierto**, en vivo:
+```json
+{
+  "mcpServers": {
+    "hitonexo": {
+      "command": "C:\\Users\\TU_USUARIO\\AppData\\Local\\Programs\\HitoNexo\\HitoNexo.exe",
+      "args": ["C:\\Users\\TU_USUARIO\\AppData\\Local\\Programs\\HitoNexo\\resources\\mcp\\hitonexo-mcp.js"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
 
-- **API local** en `127.0.0.1`, **desactivada por defecto** y protegida con un **token**. Se activa en el botón **IA** de la barra superior. Referencia completa: [docs/API.md](docs/API.md).
-- **Adaptador MCP** (`mcp/hitonexo-mcp.js`, sin dependencias) para Claude Desktop y otros clientes MCP. Configuración y herramientas: [docs/MCP.md](docs/MCP.md). El diálogo **IA** muestra la configuración exacta para copiarla.
-- El asistente puede consultar el proyecto y sus tableros, crear hojas de ruta y mapas a partir de datos estructurados, añadir y editar tareas, hitos, nodos y conexiones, y pedir una distribución automática.
-- Los cambios se ven al momento. Cada lote de la IA es **un paso de deshacer** (`IA: …`) independiente de las ediciones manuales.
-- Cada lote se **valida completo** antes de aplicarse: fechas imposibles, fin antes de inicio, conexiones o dependencias a elementos inexistentes, ciclos, o lotes basados en una **revisión desactualizada** del tablero (`409 STALE_REVISION`) se rechazan con errores claros y no cambian nada.
-- **Eliminar o sustituir un tablero completo** pide confirmación en la app.
-- Para probarlo sin asistente: `npm run ejemplo-mcp` con la app abierta y la API activada.
+**Seguridad y control**
 
-![Mapa creado por el cliente MCP de ejemplo](tests/e2e/screenshots/9-cliente-ejemplo.png)
+- La API solo escucha en `127.0.0.1`, está **desactivada por defecto** y exige un **token** que puedes regenerar en cualquier momento.
+- Cada lote de cambios de la IA se valida completo antes de aplicarse: fechas imposibles, referencias rotas, ciclos o cambios sobre una versión desactualizada del tablero se rechazan sin tocar nada.
+- Cada lote es **un paso de deshacer** independiente de tus ediciones manuales.
+- Eliminar o sustituir un tablero entero **pide tu confirmación** en la app.
 
-## Comprobaciones realizadas y cómo reproducirlas
+Más detalles: [docs/MCP.md](docs/MCP.md) (otros clientes y herramientas disponibles) y [docs/API.md](docs/API.md) (API HTTP local).
 
-### Automáticas
+## El formato `.hitonexo`
+
+Un proyecto es **un único archivo JSON en UTF-8**, legible y fácil de versionar con Git:
+
+```json
+{
+  "format": "hitonexo",
+  "schemaVersion": 1,
+  "app": { "name": "HitoNexo", "version": "0.1.0" },
+  "project": { "id": "prj_lanzamiento", "name": "Lanzamiento", "createdAt": "…", "updatedAt": "…" },
+  "boards": [ /* mapas de nodos ("nodemap") y hojas de ruta ("roadmap") */ ]
+}
+```
+
+- Cada elemento tiene un **id estable** que no cambia al guardar, mover ni reabrir.
+- El archivo lleva **versión de esquema**: una versión futura que HitoNexo no conozca se rechaza con un mensaje claro.
+- Al abrir se valida todo; un archivo dañado se rechaza indicando el campo exacto y no se pierde el proyecto que tengas abierto.
+
+Especificación completa: [docs/FORMATO.md](docs/FORMATO.md). Ejemplo: [samples/Lanzamiento.hitonexo](samples/Lanzamiento.hitonexo).
+
+## Compilar desde el código
+
+Necesitas [Node.js](https://nodejs.org) 20 o posterior.
 
 ```powershell
-npm test        # 26 pruebas unitarias
-npm run e2e     # 56 comprobaciones con la app real (en Linux sin pantalla: xvfb-run -a npm run e2e)
+git clone https://github.com/migueljl4/hitonexo-desktop.git
+cd hitonexo-desktop
+npm install
+npm start            # compila la interfaz y abre la app
+npm test             # pruebas unitarias
+npm run dist:win     # genera release/HitoNexo-Setup-<versión>.exe
 ```
 
-`tests/e2e/fase1.mjs` a `fase4.mjs` abren HitoNexo con Playwright, simulan los diálogos nativos y comprueban, entre otras cosas:
+El instalador se puede generar en Windows, Linux o macOS. Al subir una etiqueta `vX.Y.Z`, GitHub Actions compila el instalador y publica la release automáticamente.
 
-- **Flujo 1 de la especificación**: crear a mano una hoja de ruta (fase, dos tareas, un hito), mover una barra una semana arrastrándola, alargar otra desde su extremo, crear dependencias arrastrando y desde el panel, guardar como `Plan.hitonexo` y reabrirlo pasando la ruta a la app (lo que hace el doble clic): fechas, fases y dependencias idénticas.
-- **Flujo 2 de la especificación**: con la app abierta, un cliente MCP crea un mapa (aparece al instante); se edita un nodo a mano con doble clic; el primer Ctrl+Z deshace la edición manual y el segundo quita el mapa entero de la IA; Ctrl+Y rehace ambos.
-- **Flujo 3 de la especificación**: con el mapa acercado de modo que 8 de sus 9 nodos quedan fuera de la pantalla, se exporta a PNG, PDF y SVG; el PNG (2060×1840) contiene los 9 nodos, el PDF es una página con el tablero completo y el SVG incluye el texto de todos. La hoja de ruta también se exporta completa.
-- Importación y exportación JSON: ida y vuelta, ids repetidos renombrados con sus dependencias, JSON estructurado, rechazo de fechas inválidas y un solo paso de deshacer.
-- API y MCP: desactivada por defecto, 401 sin token, 403 desde navegador u otro host, lotes válidos en un paso, `STALE_REVISION`, referencias inexistentes y fechas inválidas rechazadas sin cambios, distribución pedida por la IA, confirmación al eliminar (rechazada → `USER_DECLINED`) y al sustituir (aceptada y deshecha), y el cliente de ejemplo de principio a fin.
-- Mapa: crear y conectar nodos, etiquetas, mover, deshacer y rehacer paso a paso, duplicar, agrupar, mover un grupo, distribución automática deshacible en un paso.
-- Búsqueda en mapas y hojas de ruta.
-- Cierre con cambios pendientes (Cancelar conserva todo; No guardar no toca el archivo).
-- Recuperación: se mata el proceso con cambios sin guardar y, al reabrir, se ofrece y se recupera la sesión.
-- Instancia única, archivo dañado, ids y posiciones estables al reabrir.
+Todos los comandos, las pruebas de extremo a extremo y el proceso de publicación están en [docs/DESARROLLO.md](docs/DESARROLLO.md).
 
-Las capturas quedan en `tests/e2e/screenshots/`.
+**Tecnología**: Electron, React y TypeScript compilados con Vite, tableros dibujados en SVG y [dagre](https://github.com/dagrejs/dagre) para la distribución automática. Sin dependencias de red en tiempo de ejecución.
 
-### A mano (Windows)
-
-1. `npm start`. Pulsa **+ Hoja de ruta**, **+ Fase**, y dos veces **+ Tarea**. Arrastra la segunda barra unos días a la derecha.
-2. Arrastra desde el punto ● del final de la primera barra hasta la segunda: aparece la flecha de dependencia.
-3. Ctrl+S, guarda como `Plan.hitonexo` y cierra.
-4. Con la app instalada, haz doble clic en `Plan.hitonexo` en el Explorador (desde el código: `npx electron . "C:\ruta\a\Plan.hitonexo"`): la hoja de ruta aparece con las mismas fechas y la dependencia.
-5. Haz un cambio, espera unos segundos y termina el proceso desde el Administrador de tareas. Al volver a abrir HitoNexo, elige **Recuperar**.
-6. Pulsa **IA desactivada** y activa la API. En otra terminal: `npm run ejemplo-mcp`. El mapa «Arquitectura (IA)» aparece en la ventana. Edita un nodo a mano y pulsa Ctrl+Z varias veces: se deshacen primero tu edición y luego cada paso de la IA por separado.
-7. Abre el ejemplo, acerca el zoom del mapa hasta ver un solo nodo y usa **Exportar → PNG** y **PDF**: los archivos muestran el mapa entero.
-
-El instalador se ha generado y comprobado en Linux: el ejecutable, el instalador y el desinstalador llevan el icono con sus 9 tamaños, el paquete incluye `file.ico` y registra la asociación `.hitonexo` (`HitoNexo.Proyecto`), y la versión empaquetada se ha arrancado con el ejemplo y con el adaptador MCP desde `resources\mcp`. Falta probar la instalación en un Windows real (pasos 1 a 4 de [Instalar en Windows](#instalar-en-windows)).
-
-## Estructura del código
+## Estructura del proyecto
 
 ```
-electron/          Proceso principal: ventana, menús, diálogos, escritura atómica, recuperación, instancia única
+electron/          Proceso principal: ventana, menús, diálogos, guardado atómico, recuperación
   apiServer.js     API local (127.0.0.1, token, desactivada por defecto)
-mcp/               Adaptador MCP por stdio (sin dependencias)
-examples/          Cliente MCP de ejemplo y configuraciones MCP
-build/             Iconos (.ico/.png) y sus originales SVG en build/icon-src/
-scripts/           Ejemplo, iconos y construcción del instalador
-src/model/         Modelo puro, sin dependencias de interfaz (lo reutilizará la API local)
-  types.ts         Tipos del formato
-  format.ts        Lectura, validación y serialización de .hitonexo
-  ops.ts           Motor de operaciones por lotes, validadas todo o nada (mapas y hojas de ruta)
-  layout.ts        Distribución automática (dagre)
-  structured.ts    Creación de tableros a partir de datos estructurados (API)
-src/renderer/      Interfaz React
-  store.ts         Estado, historial de deshacer/rehacer, revisiones, búsqueda
-  files.ts         Nuevo / abrir / guardar / cerrar con cambios pendientes
-  recovery.ts      Copia periódica de la sesión no guardada
-  apiHandler.ts    Atiende la API: valida lotes, revisiones y confirmaciones; un paso de deshacer por lote
-  components/      Lienzo del mapa y panel de propiedades
-  roadmap/         Línea temporal (geometría, dibujo SVG compartido con la exportación, vista interactiva)
-  export/          Exportación PNG/SVG/PDF del tablero completo e importación/exportación JSON
-samples/           Lanzamiento.hitonexo (generado con scripts/make-sample.mjs)
-docs/              FORMATO.md (formato), API.md (API local), MCP.md (asistentes por MCP)
+mcp/               Adaptador MCP por stdio, sin dependencias
+src/model/         Modelo puro: formato, validación, motor de operaciones y distribución
+src/renderer/      Interfaz React: mapa, hoja de ruta, panel de propiedades, exportación
+samples/           Proyecto de ejemplo Lanzamiento.hitonexo
+examples/          Cliente MCP de ejemplo y configuraciones listas para copiar
+docs/              Formato, API, MCP, guía de desarrollo y capturas
+build/             Iconos de la app y de los archivos, con sus originales SVG
+scripts/           Generación del ejemplo, los iconos y el instalador
 tests/             Pruebas unitarias (Vitest) y de extremo a extremo (Playwright)
 ```
 
-Todas las ediciones pasan por el mismo motor de operaciones (`src/model/ops.ts`), que valida el lote completo (fechas, referencias, ciclos) antes de aplicarlo y produce un único paso de deshacer.
+Todas las ediciones, manuales o de la IA, pasan por el mismo motor de operaciones (`src/model/ops.ts`), que valida el lote completo antes de aplicarlo y produce un único paso de deshacer.
 
-## Limitaciones conocidas
+## Estado y hoja de ruta
 
-- El instalador **no está firmado** con un certificado de código, así que SmartScreen avisa la primera vez. Para distribuirlo fuera de tu equipo conviene firmarlo (electron-builder lo hace si se configura `win.certificateFile` o Azure Trusted Signing).
-- No hay actualizaciones automáticas: para actualizar, instala la versión nueva encima.
+HitoNexo está en su **primera versión pública (0.1.0)**. Las cuatro fases previstas están terminadas: editor de mapas y hojas de ruta, archivos `.hitonexo` con recuperación, conexión con asistentes de IA, exportación e instalador.
+
+Limitaciones conocidas:
+
+- El instalador **no está firmado**, por eso SmartScreen avisa la primera vez.
+- No hay **actualizaciones automáticas**: para actualizar, instala la versión nueva encima.
+- Solo hay instalador para **Windows**. El código funciona en Linux y macOS con `npm start`, pero no hay paquete para esos sistemas.
+
+Ideas para próximas versiones:
+
+- [ ] Firma de código del instalador.
+- [ ] Actualizaciones automáticas.
+- [ ] Paquetes para macOS y Linux.
+
+Si encuentras un fallo o tienes una idea, abre una [incidencia](https://github.com/migueljl4/hitonexo-desktop/issues).
+
+## Licencia
+
+HitoNexo se distribuye bajo la [licencia MIT](LICENSE).
