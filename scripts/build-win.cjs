@@ -21,6 +21,9 @@ builder
   .build({
     projectDir: path.join(__dirname, '..'),
     targets: builder.Platform.WINDOWS.createTarget('nsis', builder.Arch.x64),
+    // Nunca publicar desde electron-builder (en CI lo intentaría por su cuenta);
+    // la release la crea el workflow .github/workflows/release.yml.
+    publish: 'never',
   })
   .then((files) => {
     console.log('\nInstalador generado:');
