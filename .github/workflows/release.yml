@@ -59,7 +59,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" out/* \
-            --target "$GITHUB_SHA" \
-            --title "HitoNexo $VERSION" \
-            --notes-file "$NOTES"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            # La release ya existe (por ejemplo, creada a mano): se le añaden o reemplazan los archivos.
+            gh release upload "v$VERSION" out/* --clobber
+          else
+            gh release create "v$VERSION" out/* \
+              --target "$GITHUB_SHA" \
+              --title "HitoNexo $VERSION" \
+              --notes-file "$NOTES"
+          fi
