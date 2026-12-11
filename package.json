@@ -1,0 +1,34 @@
+{
+  "name": "hitonexo-desktop",
+  "productName": "HitoNexo",
+  "version": "0.1.0",
+  "description": "HitoNexo: editor de hojas de ruta y mapas visuales de proyectos",
+  "author": "Miguel",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "e2e": "vite build && node tests/e2e/run-e2e.mjs",
+    "make-sample": "node scripts/make-sample.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "playwright": "^1.66.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

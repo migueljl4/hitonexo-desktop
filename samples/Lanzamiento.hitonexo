@@ -1,0 +1,328 @@
+{
+  "format": "hitonexo",
+  "schemaVersion": 1,
+  "app": {
+    "name": "HitoNexo",
+    "version": "0.1.0"
+  },
+  "project": {
+    "id": "prj_lanzamiento",
+    "name": "Lanzamiento",
+    "createdAt": "2026-12-11T09:00:00.000Z",
+    "updatedAt": "2026-12-11T09:00:00.000Z"
+  },
+  "boards": [
+    {
+      "id": "brd_mapa_lanzamiento",
+      "type": "nodemap",
+      "name": "Mapa del lanzamiento",
+      "revision": 1,
+      "groups": [],
+      "nodes": [
+        {
+          "id": "nod_objetivo",
+          "label": "Lanzamiento v1",
+          "text": "Objetivo: salida pública en marzo",
+          "x": 420,
+          "y": 220,
+          "width": 220,
+          "height": 96,
+          "color": "#e8c547",
+          "shape": "ellipse",
+          "groupId": null
+        },
+        {
+          "id": "nod_producto",
+          "label": "Producto",
+          "text": "Versión estable y probada",
+          "x": 60,
+          "y": 40,
+          "width": 190,
+          "height": 76,
+          "color": "#5ec8d8",
+          "shape": "rounded",
+          "groupId": null
+        },
+        {
+          "id": "nod_marketing",
+          "label": "Marketing",
+          "text": "Web, campaña y prensa",
+          "x": 60,
+          "y": 400,
+          "width": 190,
+          "height": 76,
+          "color": "#e98a5b",
+          "shape": "rounded",
+          "groupId": null
+        },
+        {
+          "id": "nod_soporte",
+          "label": "Soporte",
+          "text": "Documentación y canal de ayuda",
+          "x": 820,
+          "y": 40,
+          "width": 190,
+          "height": 76,
+          "color": "#8fd16a",
+          "shape": "rounded",
+          "groupId": null
+        },
+        {
+          "id": "nod_ventas",
+          "label": "Ventas",
+          "text": "Precios y primeros clientes",
+          "x": 820,
+          "y": 400,
+          "width": 190,
+          "height": 76,
+          "color": "#b58cf0",
+          "shape": "rounded",
+          "groupId": null
+        },
+        {
+          "id": "nod_beta",
+          "label": "Beta privada",
+          "text": "50 usuarios de prueba",
+          "x": 60,
+          "y": -140,
+          "width": 190,
+          "height": 76,
+          "color": "#5ec8d8",
+          "shape": "rect",
+          "groupId": null
+        },
+        {
+          "id": "nod_web",
+          "label": "Página de lanzamiento",
+          "text": "",
+          "x": 60,
+          "y": 580,
+          "width": 190,
+          "height": 76,
+          "color": "#e98a5b",
+          "shape": "rect",
+          "groupId": null
+        },
+        {
+          "id": "nod_docs",
+          "label": "Guía de usuario",
+          "text": "",
+          "x": 820,
+          "y": -140,
+          "width": 190,
+          "height": 76,
+          "color": "#8fd16a",
+          "shape": "rect",
+          "groupId": null
+        },
+        {
+          "id": "nod_riesgo",
+          "label": "¿Retraso de la beta?",
+          "text": "Riesgo a vigilar",
+          "x": 440,
+          "y": -140,
+          "width": 180,
+          "height": 96,
+          "color": "#f06d8c",
+          "shape": "diamond",
+          "groupId": null
+        }
+      ],
+      "edges": [
+        {
+          "id": "edg_prod_obj",
+          "from": "nod_producto",
+          "to": "nod_objetivo",
+          "label": "bloquea",
+          "style": "solid",
+          "arrow": "end"
+        },
+        {
+          "id": "edg_mkt_obj",
+          "from": "nod_marketing",
+          "to": "nod_objetivo",
+          "label": "impulsa",
+          "style": "solid",
+          "arrow": "end"
+        },
+        {
+          "id": "edg_obj_sop",
+          "from": "nod_objetivo",
+          "to": "nod_soporte",
+          "label": "requiere",
+          "style": "solid",
+          "arrow": "end"
+        },
+        {
+          "id": "edg_obj_ven",
+          "from": "nod_objetivo",
+          "to": "nod_ventas",
+          "label": "habilita",
+          "style": "solid",
+          "arrow": "end"
+        },
+        {
+          "id": "edg_beta_prod",
+          "from": "nod_beta",
+          "to": "nod_producto",
+          "label": "valida",
+          "style": "solid",
+          "arrow": "end"
+        },
+        {
+          "id": "edg_web_mkt",
+          "from": "nod_web",
+          "to": "nod_marketing",
+          "label": "",
+          "style": "solid",
+          "arrow": "end"
+        },
+        {
+          "id": "edg_docs_sop",
+          "from": "nod_docs",
+          "to": "nod_soporte",
+          "label": "",
+          "style": "solid",
+          "arrow": "end"
+        },
+        {
+          "id": "edg_riesgo_beta",
+          "from": "nod_riesgo",
+          "to": "nod_beta",
+          "label": "afecta",
+          "style": "dashed",
+          "arrow": "end"
+        }
+      ]
+    },
+    {
+      "id": "brd_hoja_ruta",
+      "type": "roadmap",
+      "name": "Hoja de ruta",
+      "revision": 1,
+      "phases": [
+        {
+          "id": "phs_preparacion",
+          "name": "Preparación",
+          "color": "#5ec8d8"
+        },
+        {
+          "id": "phs_beta",
+          "name": "Beta",
+          "color": "#e8c547"
+        },
+        {
+          "id": "phs_salida",
+          "name": "Salida",
+          "color": "#e98a5b"
+        }
+      ],
+      "items": [
+        {
+          "id": "tsk_alcance",
+          "kind": "task",
+          "phaseId": "phs_preparacion",
+          "name": "Cerrar alcance",
+          "start": "2027-01-04",
+          "end": "2027-01-15",
+          "status": "done",
+          "progress": 100,
+          "owner": "Producto",
+          "notes": ""
+        },
+        {
+          "id": "tsk_diseno",
+          "kind": "task",
+          "phaseId": "phs_preparacion",
+          "name": "Diseño final",
+          "start": "2027-01-11",
+          "end": "2027-01-29",
+          "status": "in_progress",
+          "progress": 60,
+          "owner": "Diseño",
+          "notes": ""
+        },
+        {
+          "id": "mil_beta",
+          "kind": "milestone",
+          "phaseId": "phs_beta",
+          "name": "Beta privada abierta",
+          "start": "2027-02-01",
+          "end": "2027-02-01",
+          "status": "todo",
+          "progress": 0,
+          "owner": "",
+          "notes": ""
+        },
+        {
+          "id": "tsk_feedback",
+          "kind": "task",
+          "phaseId": "phs_beta",
+          "name": "Recoger feedback",
+          "start": "2027-02-01",
+          "end": "2027-02-19",
+          "status": "todo",
+          "progress": 0,
+          "owner": "Soporte",
+          "notes": ""
+        },
+        {
+          "id": "tsk_campana",
+          "kind": "task",
+          "phaseId": "phs_salida",
+          "name": "Campaña de lanzamiento",
+          "start": "2027-02-15",
+          "end": "2027-03-05",
+          "status": "todo",
+          "progress": 0,
+          "owner": "Marketing",
+          "notes": ""
+        },
+        {
+          "id": "mil_lanzamiento",
+          "kind": "milestone",
+          "phaseId": "phs_salida",
+          "name": "Lanzamiento público",
+          "start": "2027-03-08",
+          "end": "2027-03-08",
+          "status": "todo",
+          "progress": 0,
+          "owner": "",
+          "notes": ""
+        }
+      ],
+      "dependencies": [
+        {
+          "id": "dep_alcance_diseno",
+          "from": "tsk_alcance",
+          "to": "tsk_diseno",
+          "type": "finish_to_start"
+        },
+        {
+          "id": "dep_diseno_beta",
+          "from": "tsk_diseno",
+          "to": "mil_beta",
+          "type": "finish_to_start"
+        },
+        {
+          "id": "dep_beta_feedback",
+          "from": "mil_beta",
+          "to": "tsk_feedback",
+          "type": "finish_to_start"
+        },
+        {
+          "id": "dep_feedback_lanz",
+          "from": "tsk_feedback",
+          "to": "mil_lanzamiento",
+          "type": "finish_to_start"
+        },
+        {
+          "id": "dep_campana_lanz",
+          "from": "tsk_campana",
+          "to": "mil_lanzamiento",
+          "type": "finish_to_start"
+        }
+      ]
+    }
+  ]
+}
