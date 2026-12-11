@@ -17,14 +17,25 @@ export function workdir(name) {
 
 export const log = (m) => console.log(`✓ ${m}`);
 
-export async function launch({ userData, file, env = {} }) {
+/**
+ * Abre HitoNexo. Sin archivo arranca en la pantalla de inicio: con `start: true` se queda ahí;
+ * si no, pulsa «Nuevo proyecto» para llegar al editor como antes.
+ */
+export async function launch({ userData, file, env = {}, start = false }) {
   const app = await electron.launch({
     executablePath: electronPath,
     args: [...extraArgs, root, ...(file ? [file] : [])],
     env: { ...process.env, HITONEXO_USER_DATA: userData, ...env },
   });
   const page = await app.firstWindow();
-  await page.waitForSelector('[data-testid="map-view"], [data-testid="roadmap-view"]');
+  if (start) {
+    await page.waitForSelector('[data-testid="start-screen"]');
+    return { app, page };
+  }
+  await page.waitForSelector('[data-testid="map-view"], [data-testid="roadmap-view"], [data-testid="start-screen"], [data-testid="confirm-dialog"]');
+  if (!file && (await page.locator('[data-testid="start-screen"]').count()) && !(await page.locator('[data-testid="start-recovery"]').count())) {
+    await page.click('[data-testid="start-new"]');
+  }
   return { app, page };
 }
 

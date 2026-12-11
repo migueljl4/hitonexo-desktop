@@ -8,7 +8,8 @@ import {
   activeBoard, addNodeMapBoard, addRoadmapBoard, applyOps, closeSearch, deleteBoard, isDirty, openSearch, redo, renameBoard,
   setActiveBoard, setDialog, setSearchQuery, setSelection, stepSearch, store, toast, undo, useStore,
 } from './store';
-import { bridge, fileName, newFile, openFile, openPath, openSample, requestClose, save, saveAs } from './files';
+import { bridge, closeProject, fileName, newFile, openFile, openPath, openSample, requestClose, save, saveAs } from './files';
+import { DropOverlay, StartScreen } from './components/StartScreen';
 import { exportActive, importJson } from './export/importExport';
 import { NodeMapView, mapViewCommands } from './components/NodeMapView';
 import { RoadmapView, roadmapViewCommands } from './roadmap/RoadmapView';
@@ -129,7 +130,11 @@ function addRoadmapItem(kind: 'task' | 'milestone' | 'phase') {
   return run(b, [{ op: 'add_task', name: 'Nueva tarea', start: date, end: addDays(date, 6), phaseId }], 'Añadir tarea', { select: 'created' });
 }
 
+/** Órdenes que también funcionan sin proyecto abierto (pantalla de inicio). */
+const START_COMMANDS = new Set(['new', 'open', 'open-path', 'open-sample', 'ai-settings', 'close-requested']);
+
 export function runCommand(cmd: string, arg?: string) {
+  if (store.get().screen !== 'editor' && !START_COMMANDS.has(cmd)) return;
   const isMap = current()?.type === 'nodemap';
   switch (cmd) {
     case 'new': return void newFile();
@@ -137,6 +142,7 @@ export function runCommand(cmd: string, arg?: string) {
     case 'open-path': return arg ? void openPath(arg) : undefined;
     case 'save': return void save();
     case 'save-as': return void saveAs();
+    case 'close-project': return void closeProject();
     case 'undo': return undo();
     case 'redo': return redo();
     case 'delete': return deleteSelection();
@@ -180,6 +186,12 @@ function onKeyDown(e: KeyboardEvent) {
   }
   const mod = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
+  if (store.get().screen !== 'editor') {
+    // En la pantalla de inicio solo hay Nuevo y Abrir; el resto de teclas son de la propia pantalla.
+    if (mod && k === 'n') { e.preventDefault(); return runCommand('new'); }
+    if (mod && k === 'o') { e.preventDefault(); return runCommand('open'); }
+    return;
+  }
   // Atajos que funcionan también con el foco en un campo de texto.
   if (mod && k === 's') { e.preventDefault(); return runCommand(e.shiftKey ? 'save-as' : 'save'); }
   if (mod && k === 'o') { e.preventDefault(); return runCommand('open'); }
@@ -211,6 +223,33 @@ function onKeyDown(e: KeyboardEvent) {
 }
 
 export function App() {
+  const screen = useStore((s) => s.screen);
+  useEffect(() => {
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+  if (screen === 'editor') return <Editor />;
+  return (
+    <div className="app-start">
+      {screen === 'start' && <StartScreen />}
+      <StartTitle />
+      <Toasts />
+      <AiSettingsDialog />
+      <ConfirmDialog />
+      <DropOverlay />
+    </div>
+  );
+}
+
+function StartTitle() {
+  useEffect(() => {
+    document.title = 'HitoNexo';
+    bridge().setTitle('HitoNexo', false);
+  }, []);
+  return null;
+}
+
+function Editor() {
   const doc = useStore((s) => s.doc);
   const activeId = useStore((s) => s.activeBoardId);
   const filePath = useStore((s) => s.filePath);
@@ -227,11 +266,6 @@ export function App() {
     document.title = title;
     bridge().setTitle(title, dirty);
   }, [dirty, filePath]);
-
-  useEffect(() => {
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
 
   const isMap = board?.type === 'nodemap';
 
@@ -304,6 +338,7 @@ export function App() {
       <Toasts />
       <AiSettingsDialog />
       <ConfirmDialog />
+      <DropOverlay />
     </div>
   );
 }

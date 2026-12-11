@@ -23,6 +23,7 @@ La configuración se guarda en `%APPDATA%\HitoNexo\api.json` (puerto, token y si
 
 - Cada petición que modifica (crear tablero, lote, distribución, sustituir, eliminar) se **valida entera antes de aplicarse**. Si algo falla, no se cambia nada y la respuesta enumera todos los errores.
 - Cada una se aplica como **un único paso de deshacer** con la etiqueta `IA: …`. El usuario puede deshacer cada lote de la IA con un solo Ctrl+Z, intercalado con sus propias ediciones.
+- Si HitoNexo está en la pantalla de inicio, las lecturas devuelven el proyecto nuevo y vacío que hay detrás, y el primer cambio de la IA lo abre en pantalla. Si hay una sesión por recuperar, los cambios se rechazan con `409 NO_PROJECT` hasta que el usuario decida.
 - Cada tablero tiene una `revision` que sube con cada cambio (también con los del usuario y al deshacer). Los lotes exigen `baseRevision`: si el tablero cambió desde que la IA lo leyó, la API responde `409 STALE_REVISION` con la revisión actual, y la IA debe volver a leerlo.
 - Si el usuario está arrastrando algo en ese momento, la API espera a que suelte (hasta 10 s).
 
@@ -121,7 +122,7 @@ Todas las respuestas de error tienen la forma:
 | 401 | `UNAUTHORIZED` | Falta el token o no es válido. |
 | 403 | `FORBIDDEN_ORIGIN`, `FORBIDDEN_HOST`, `USER_DECLINED` | Petición desde un navegador u otro host; el usuario rechazó la confirmación. |
 | 404 | `BOARD_NOT_FOUND`, `NOT_FOUND` | Tablero o ruta inexistente. |
-| 409 | `STALE_REVISION`, `BUSY`, `LAST_BOARD` | Revisión desactualizada (incluye `currentRevision`); usuario arrastrando; no se puede borrar el único tablero. |
+| 409 | `STALE_REVISION`, `BUSY`, `LAST_BOARD`, `NO_PROJECT` | Revisión desactualizada (incluye `currentRevision`); usuario arrastrando; no se puede borrar el único tablero; la app está en la pantalla de inicio con una sesión pendiente de recuperar. |
 | 422 | `VALIDATION_FAILED`, `WRONG_BOARD_TYPE` | El lote o los datos no son válidos; `errors` detalla cada problema con `index`/`path`, `code` y `message`. |
 | 503 | `APP_UNAVAILABLE` | La ventana aún no está lista o no respondió. |
 

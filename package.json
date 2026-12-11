@@ -35,7 +35,7 @@
     "start": "vite build && electron .",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "e2e": "vite build && node tests/e2e/fase1.mjs && node tests/e2e/fase2.mjs && node tests/e2e/fase3.mjs && node tests/e2e/fase4.mjs",
+    "e2e": "vite build && node tests/e2e/fase1.mjs && node tests/e2e/fase2.mjs && node tests/e2e/fase3.mjs && node tests/e2e/fase4.mjs && node tests/e2e/fase5.mjs",
     "make-sample": "node scripts/make-sample.mjs",
     "ejemplo-mcp": "node examples/cliente-mcp-ejemplo.mjs",
     "make-icons": "node scripts/make-icons.mjs",

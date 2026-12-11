@@ -1,6 +1,6 @@
 // Acciones de archivo: nuevo, abrir, guardar, guardar como y cierre con cambios pendientes.
 import { FormatError, newProject, parseProject, serializeProject } from '../model/format';
-import { isDirty, loadDoc, markSaved, store, toast } from './store';
+import { askConfirm, isDirty, loadDoc, markSaved, RecoveryInfo, setPendingRecovery, store, toast } from './store';
 
 export interface HitoNexoBridge {
   version: string;
@@ -12,7 +12,7 @@ export interface HitoNexoBridge {
   askUnsaved(name: string): Promise<'save' | 'discard' | 'cancel'>;
   setTitle(title: string, dirty: boolean): void;
   confirmClose(): void;
-  rendererReady(): Promise<{ openFile: string | null; recovery: { filePath: string | null; content: string; savedAt: string } | null }>;
+  rendererReady(): Promise<{ openFile: string | null; recovery: RecoveryInfo | null }>;
   writeRecovery(content: string, filePath: string | null): Promise<void>;
   clearRecovery(): Promise<void>;
   onCommand(cb: (cmd: string, arg?: string) => void): void;
@@ -26,6 +26,21 @@ export interface HitoNexoBridge {
   exportPdf(o: { defaultName: string; svg: string; width: number; height: number }): Promise<{ filePath: string } | null>;
   importDialog(): Promise<{ filePath: string; content: string } | null>;
   samplePath(): Promise<string>;
+  recentList(): Promise<RecentEntry[]>;
+  recentAdd(filePath: string, name: string): Promise<void>;
+  recentRemove(filePath: string): Promise<void>;
+  recentRemoveMissing(): Promise<unknown>;
+  pathForFile(file: File): string;
+}
+
+export interface RecentEntry {
+  path: string;
+  /** Nombre del proyecto la última vez que se abrió o guardó. */
+  name: string;
+  openedAt: string;
+  exists: boolean;
+  /** Fecha de última modificación del archivo en disco (null si no existe). */
+  modifiedAt: string | null;
 }
 
 export interface ApiStatus { enabled: boolean; running: boolean; port: number; url: string; token: string; configPath: string; error: string | null }
@@ -52,8 +67,30 @@ function suggestedName(): string {
 
 let busy = false;
 
-/** Devuelve true si se puede descartar el documento actual (guardado, descartado o sin cambios). */
+/** Recuerda el proyecto en la lista de recientes (sin bloquear si falla). */
+function rememberRecent(filePath: string) {
+  const name = store.get().doc.project.name || '';
+  bridge()
+    .recentAdd(filePath, name)
+    .catch((e) => console.warn('No se pudo actualizar la lista de recientes', e));
+}
+
+/**
+ * Devuelve true si se puede descartar el documento actual (guardado, descartado o sin cambios).
+ * Si hay una sesión por recuperar sin decidir, pide confirmación antes de descartarla.
+ */
 export async function confirmDiscard(): Promise<boolean> {
+  if (store.get().pendingRecovery) {
+    const ok = await askConfirm({
+      title: 'Descartar la sesión sin guardar',
+      message: 'Hay una copia con cambios sin guardar de un cierre inesperado. Si continúas, se descartará y no podrás recuperarla.',
+      confirmLabel: 'Descartar y continuar',
+      danger: true,
+    });
+    if (!ok) return false;
+    await discardRecovery();
+    return true;
+  }
   if (!isDirty()) return true;
   const answer = await bridge().askUnsaved(fileName(store.get().filePath));
   if (answer === 'cancel') return false;
@@ -68,6 +105,7 @@ export async function save(): Promise<boolean> {
     const content = serializeProject(s.doc, bridge().version);
     const res = await bridge().save(s.filePath, content);
     markSaved(res.filePath);
+    rememberRecent(res.filePath);
     toast(`Guardado en ${fileName(res.filePath)}`);
     return true;
   } catch (e) {
@@ -83,6 +121,7 @@ export async function saveAs(): Promise<boolean> {
     const res = await bridge().saveAs(suggestedName(), content);
     if (!res) return false;
     markSaved(res.filePath);
+    rememberRecent(res.filePath);
     toast(`Guardado en ${fileName(res.filePath)}`);
     return true;
   } catch (e) {
@@ -105,6 +144,7 @@ function loadContent(filePath: string, content: string): boolean {
   try {
     const doc = parseProject(content);
     loadDoc(doc, filePath);
+    rememberRecent(filePath);
     toast(`Abierto ${fileName(filePath)}`);
     return true;
   } catch (e) {
@@ -159,10 +199,45 @@ export async function openSample() {
   }
 }
 
+/** Cierra el proyecto y vuelve a la pantalla de inicio (pregunta si hay cambios sin guardar). */
+export async function closeProject() {
+  if (busy || store.get().screen !== 'editor') return;
+  busy = true;
+  try {
+    if (await confirmDiscard()) loadDoc(newProject(), null, { screen: 'start' });
+  } finally {
+    busy = false;
+  }
+}
+
+/** Recupera la sesión que quedó pendiente tras un cierre inesperado. */
+export async function recoverSession() {
+  const rec = store.get().pendingRecovery;
+  if (!rec || busy) return;
+  try {
+    const doc = parseProject(rec.content);
+    setPendingRecovery(null);
+    loadDoc(doc, rec.filePath, { dirty: true });
+    toast('Sesión recuperada. Guarda para conservar los cambios.');
+  } catch (e) {
+    toast(`No se pudo recuperar la sesión: ${(e as Error).message}`, 'error');
+  }
+}
+
+export async function discardRecovery() {
+  setPendingRecovery(null);
+  await bridge()
+    .clearRecovery()
+    .catch(() => {});
+}
+
 export async function requestClose() {
   if (busy) return;
   busy = true;
   try {
+    // En la pantalla de inicio no hay nada que guardar, y una sesión sin recuperar se conserva
+    // para ofrecerla la próxima vez.
+    if (store.get().screen !== 'editor') return bridge().confirmClose();
     if (await confirmDiscard()) {
       await bridge().clearRecovery();
       bridge().confirmClose();

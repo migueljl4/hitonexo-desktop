@@ -39,6 +39,7 @@ Funciona por completo sin internet. Si quieres, puedes activar una API local par
 
 ## Funciones
 
+- **Pantalla de inicio**: al abrir HitoNexo sin un proyecto, crea uno nuevo (vacío o desde el ejemplo), abre uno o elige entre tus **proyectos recientes**. También puedes arrastrar un `.hitonexo` a la ventana.
 - **Mapas de nodos**: nodos con forma, color y descripción; conexiones con etiqueta, flechas y estilo; grupos que se mueven juntos y **distribución automática** por capas.
 - **Hojas de ruta**: fases plegables, tareas, hitos, estados, progreso y responsables. Las fechas se ajustan arrastrando la barra o sus extremos, y las dependencias se crean arrastrando de una tarea a otra. HitoNexo avisa si una tarea empieza antes de que termine la anterior y rechaza los ciclos.
 - **Edición cómoda**: selección múltiple, duplicar, búsqueda (Ctrl+F), zoom, atajos de teclado y deshacer/rehacer de hasta 300 pasos.
@@ -58,6 +59,22 @@ En la misma release encontrarás `Lanzamiento.hitonexo`, un proyecto de ejemplo 
 Para desinstalar: **Configuración → Aplicaciones → HitoNexo**. El desinstalador quita también la asociación de archivos.
 
 ## Uso básico
+
+### Pantalla de inicio
+
+Si abres HitoNexo sin un archivo (desde el menú Inicio o el acceso directo), aparece la pantalla de inicio:
+
+![Pantalla de inicio con proyectos recientes](docs/capturas/pantalla-de-inicio.png)
+
+- **Nuevo proyecto** (Ctrl+N) crea un proyecto vacío; **Crear desde el ejemplo** abre una copia sin título de «Lanzamiento».
+- **Abrir proyecto…** (Ctrl+O) muestra el diálogo de archivos. También puedes **arrastrar** un archivo `.hitonexo` a la ventana, aquí o con otro proyecto abierto.
+- **Recientes** muestra los últimos 10 proyectos que abriste o guardaste (también con doble clic en el Explorador), con su nombre, ruta y fecha de modificación. Haz clic o pulsa Enter para abrir uno; con ↑ ↓ te mueves por la lista. **×** o Supr lo quitan de la lista sin borrar el archivo.
+- Los archivos que ya no existen (movidos o borrados) se marcan **No encontrado**; **Limpiar no encontrados** los quita todos de una vez.
+- **Archivo → Cerrar proyecto** vuelve a esta pantalla (si hay cambios sin guardar, primero pregunta).
+
+La lista se guarda en `%APPDATA%\HitoNexo\recent.json`. Si haces doble clic en un `.hitonexo`, HitoNexo lo abre directamente sin pasar por la pantalla de inicio.
+
+### Tableros
 
 Un proyecto tiene varios tableros en pestañas. **+ Mapa** y **+ Hoja de ruta** añaden uno; doble clic en la pestaña lo renombra. El panel derecho muestra las propiedades de lo que tengas seleccionado y una chuleta de atajos.
 
@@ -88,13 +105,14 @@ Un proyecto tiene varios tableros en pestañas. **+ Mapa** y **+ Hoja de ruta** 
 | | |
 |---|---|
 | Nuevo · Abrir · Guardar · Guardar como | Ctrl+N · Ctrl+O · Ctrl+S · Ctrl+Mayús+S |
+| Abrir un reciente (pantalla de inicio) | ↑ ↓ y Enter · Supr lo quita de la lista |
 | Deshacer · Rehacer | Ctrl+Z · Ctrl+Y |
 | Seleccionar todo · Duplicar · Eliminar | Ctrl+A · Ctrl+D · Supr |
 | Buscar | Ctrl+F (Enter y Mayús+Enter recorren los resultados) |
 | Zoom · Ajustar a la vista | Ctrl + rueda o Ctrl + `+`/`-` · Ctrl+0 |
 | Exportar PNG · PDF | Ctrl+E · Ctrl+P |
 
-Si cierras con cambios sin guardar, HitoNexo pregunta **Guardar / No guardar / Cancelar**. Mientras haya cambios pendientes guarda cada pocos segundos una copia en `%APPDATA%\HitoNexo\recovery\`; si la app se cierra de golpe, al volver a abrirla te ofrece **Recuperar**.
+Si cierras con cambios sin guardar, HitoNexo pregunta **Guardar / No guardar / Cancelar**. Mientras haya cambios pendientes guarda cada pocos segundos una copia en `%APPDATA%\HitoNexo\recovery\`; si la app se cierra de golpe, al volver a abrirla la pantalla de inicio te ofrece **Recuperar** o **Descartar** esa copia. Si cierras HitoNexo sin decidir, la copia se conserva para la próxima vez.
 
 ## Conectar un asistente de IA (MCP)
 
@@ -173,9 +191,10 @@ Todos los comandos, las pruebas de extremo a extremo y el proceso de publicació
 ```
 electron/          Proceso principal: ventana, menús, diálogos, guardado atómico, recuperación
   apiServer.js     API local (127.0.0.1, token, desactivada por defecto)
+  recent.js        Lista de proyectos recientes (recent.json)
 mcp/               Adaptador MCP por stdio, sin dependencias
 src/model/         Modelo puro: formato, validación, motor de operaciones y distribución
-src/renderer/      Interfaz React: mapa, hoja de ruta, panel de propiedades, exportación
+src/renderer/      Interfaz React: pantalla de inicio, mapa, hoja de ruta, panel de propiedades, exportación
 samples/           Proyecto de ejemplo Lanzamiento.hitonexo
 examples/          Cliente MCP de ejemplo y configuraciones listas para copiar
 docs/              Formato, API, MCP, guía de desarrollo y capturas

@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { writeFileAtomic, readProjectFile } = require('./fileio');
 const { ApiServer } = require('./apiServer');
+const { RecentStore } = require('./recent');
 const os = require('os');
 
 const EXT = '.hitonexo';
@@ -146,6 +147,7 @@ function buildMenu() {
       submenu: [
         item('Nuevo proyecto', 'new', 'CmdOrCtrl+N'),
         item('Abrir…', 'open', 'CmdOrCtrl+O'),
+        item('Cerrar proyecto (pantalla de inicio)', 'close-project'),
         { type: 'separator' },
         item('Guardar', 'save', 'CmdOrCtrl+S'),
         item('Guardar como…', 'save-as', 'CmdOrCtrl+Shift+S'),
@@ -400,6 +402,26 @@ ipcMain.handle('import:dialog', async () => {
   if (res.canceled || !res.filePaths[0]) return null;
   return { filePath: res.filePaths[0], content: await readProjectFile(res.filePaths[0]) };
 });
+
+// --- Proyectos recientes ----------------------------------------------------------------------
+
+/** @type {RecentStore | null} */
+let recentStore = null;
+const recent = () => (recentStore ??= new RecentStore(path.join(app.getPath('userData'), 'recent.json')));
+
+ipcMain.handle('recent:list', () => recent().list());
+ipcMain.handle('recent:add', async (_e, filePath, name) => {
+  if (typeof filePath !== 'string' || !filePath) return;
+  await recent().add(filePath, typeof name === 'string' ? name : '');
+  // Lista de accesos recientes del sistema (Jump List de Windows).
+  try {
+    app.addRecentDocument(path.resolve(filePath));
+  } catch {}
+});
+ipcMain.handle('recent:remove', async (_e, filePath) => {
+  if (typeof filePath === 'string') await recent().remove(filePath);
+});
+ipcMain.handle('recent:remove-missing', () => recent().removeMissing());
 
 ipcMain.handle('app:sample-path', () => (app.isPackaged ? path.join(process.resourcesPath, 'samples', 'Lanzamiento.hitonexo') : path.join(__dirname, '..', 'samples', 'Lanzamiento.hitonexo')));
 

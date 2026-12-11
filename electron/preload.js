@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('hitonexo', {
   version: ipcRenderer.sendSync('app:version'),
@@ -23,5 +23,17 @@ contextBridge.exposeInMainWorld('hitonexo', {
   exportPdf: (opts) => ipcRenderer.invoke('export:pdf', opts),
   importDialog: () => ipcRenderer.invoke('import:dialog'),
   samplePath: () => ipcRenderer.invoke('app:sample-path'),
+  recentList: () => ipcRenderer.invoke('recent:list'),
+  recentAdd: (filePath, name) => ipcRenderer.invoke('recent:add', filePath, name),
+  recentRemove: (filePath) => ipcRenderer.invoke('recent:remove', filePath),
+  recentRemoveMissing: () => ipcRenderer.invoke('recent:remove-missing'),
+  // Ruta en disco de un archivo arrastrado a la ventana ('' si no viene del disco).
+  pathForFile: (file) => {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch {
+      return '';
+    }
+  },
   onCommand: (cb) => ipcRenderer.on('app:command', (_e, cmd, arg) => cb(cmd, arg)),
 });
