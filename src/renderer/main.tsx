@@ -6,10 +6,22 @@ import { bridge, fileName, openPath } from './files';
 import { askConfirm, loadDoc, toast } from './store';
 import { parseProject } from '../model/format';
 import { startRecovery } from './recovery';
+import { handleApi } from './apiHandler';
+import { initApiStatus } from './components/AiSettings';
 
 createRoot(document.getElementById('root')!).render(<App />);
+initApiStatus();
 
 bridge().onCommand((cmd, arg) => runCommand(cmd, arg));
+
+// Peticiones de la API local (asistentes de IA) reenviadas por el proceso principal.
+bridge().onApiRequest(async (req) => {
+  try {
+    bridge().apiRespond(req.id, await handleApi(req));
+  } catch (e) {
+    bridge().apiRespond(req.id, { status: 500, body: { error: { code: 'INTERNAL', message: (e as Error).message } } });
+  }
+});
 
 async function boot() {
   const { openFile, recovery } = await bridge().rendererReady();

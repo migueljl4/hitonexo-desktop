@@ -36,6 +36,7 @@ export interface AppState {
   toasts: Toast[];
   confirm: ConfirmRequest | null;
   search: SearchState;
+  dialog: 'ai' | null;
 }
 
 export interface SearchState { open: boolean; query: string; hits: string[]; current: number }
@@ -59,6 +60,7 @@ function initialState(doc: ProjectDoc, filePath: string | null): AppState {
     toasts: [],
     confirm: null,
     search: NO_SEARCH,
+    dialog: null,
   };
 }
 
@@ -152,6 +154,8 @@ function sanitizeSelection(board: Board, extra: Partial<AppState>): Partial<AppS
 
 let previewBase: ProjectDoc | null = null;
 
+export const isPreviewing = () => previewBase !== null;
+
 export function previewBoard(board: Board) {
   if (!previewBase) previewBase = state.doc;
   set({ doc: replaceBoard(state.doc, board) });
@@ -202,11 +206,15 @@ export function redo() {
 /** Marcador para un documento recuperado: nunca coincide con el historial, así que cuenta como no guardado. */
 const UNSAVED: HistoryEntry = { label: '', before: null as any, after: null as any, at: 0 };
 
+export function setDialog(dialog: AppState['dialog']) {
+  set({ dialog });
+}
+
 export function loadDoc(doc: ProjectDoc, filePath: string | null, opts: { dirty?: boolean } = {}) {
-  const toasts = state.toasts;
+  const { toasts, dialog } = state;
   state = initialState(doc, filePath);
   if (opts.dirty) state.savedMarker = UNSAVED;
-  set({ toasts });
+  set({ toasts, dialog });
 }
 
 export function markSaved(filePath: string) {
@@ -310,16 +318,24 @@ export function toast(text: string, kind: Toast['kind'] = 'info') {
   setTimeout(() => set({ toasts: state.toasts.filter((x) => x.id !== t.id) }), kind === 'error' ? 7000 : 2600);
 }
 
+let confirmQueue: Promise<unknown> = Promise.resolve();
+
+/** Muestra una confirmación en la app. Si ya hay una abierta, espera su turno. */
 export function askConfirm(req: Omit<ConfirmRequest, 'resolve'>): Promise<boolean> {
-  return new Promise((resolve) => {
-    set({
-      confirm: {
-        ...req,
-        resolve: (ok) => {
-          set({ confirm: null });
-          resolve(ok);
-        },
-      },
-    });
-  });
+  const p = confirmQueue.then(
+    () =>
+      new Promise<boolean>((resolve) => {
+        set({
+          confirm: {
+            ...req,
+            resolve: (ok) => {
+              set({ confirm: null });
+              resolve(ok);
+            },
+          },
+        });
+      }),
+  );
+  confirmQueue = p.catch(() => {});
+  return p;
 }

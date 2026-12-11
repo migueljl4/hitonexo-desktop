@@ -13,8 +13,9 @@
     "start": "vite build && electron .",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "e2e": "vite build && node tests/e2e/fase1.mjs && node tests/e2e/fase2.mjs",
-    "make-sample": "node scripts/make-sample.mjs"
+    "e2e": "vite build && node tests/e2e/fase1.mjs && node tests/e2e/fase2.mjs && node tests/e2e/fase3.mjs",
+    "make-sample": "node scripts/make-sample.mjs",
+    "ejemplo-mcp": "node examples/cliente-mcp-ejemplo.mjs"
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.5",

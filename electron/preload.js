@@ -13,5 +13,11 @@ contextBridge.exposeInMainWorld('hitonexo', {
   rendererReady: () => ipcRenderer.invoke('app:renderer-ready'),
   writeRecovery: (content, filePath) => ipcRenderer.invoke('recovery:write', content, filePath),
   clearRecovery: () => ipcRenderer.invoke('recovery:clear'),
+  onApiRequest: (cb) => ipcRenderer.on('api:request', (_e, req) => cb(req)),
+  apiRespond: (id, reply) => ipcRenderer.send('api:response', id, reply),
+  apiStatus: () => ipcRenderer.invoke('api:get-status'),
+  apiUpdate: (patch) => ipcRenderer.invoke('api:update', patch),
+  mcpInfo: () => ipcRenderer.invoke('api:mcp-info'),
+  onApiStatus: (cb) => ipcRenderer.on('api:status', (_e, st) => cb(st)),
   onCommand: (cb) => ipcRenderer.on('app:command', (_e, cmd, arg) => cb(cmd, arg)),
 });

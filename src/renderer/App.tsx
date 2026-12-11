@@ -5,12 +5,13 @@ import { LayoutDirection } from '../model/layout';
 import { addDays } from '../model/util';
 import {
   activeBoard, addNodeMapBoard, addRoadmapBoard, applyOps, closeSearch, deleteBoard, isDirty, openSearch, redo, renameBoard,
-  setActiveBoard, setSearchQuery, setSelection, stepSearch, store, toast, undo, useStore,
+  setActiveBoard, setDialog, setSearchQuery, setSelection, stepSearch, store, toast, undo, useStore,
 } from './store';
 import { bridge, fileName, newFile, openFile, openPath, requestClose, save, saveAs } from './files';
 import { NodeMapView, mapViewCommands } from './components/NodeMapView';
 import { RoadmapView, roadmapViewCommands } from './roadmap/RoadmapView';
 import { PropertiesPanel } from './components/PropertiesPanel';
+import { AiSettingsDialog, ApiPill } from './components/AiSettings';
 
 let layoutDirection: LayoutDirection = 'LR';
 
@@ -153,6 +154,7 @@ export function runCommand(cmd: string, arg?: string) {
     case 'zoom-in': return isMap ? mapViewCommands.zoomBy(1.2) : roadmapViewCommands.zoomBy(1.25);
     case 'zoom-out': return isMap ? mapViewCommands.zoomBy(1 / 1.2) : roadmapViewCommands.zoomBy(1 / 1.25);
     case 'zoom-fit': return isMap ? mapViewCommands.fit() : roadmapViewCommands.fit();
+    case 'ai-settings': return setDialog('ai');
     case 'close-requested': return void requestClose();
   }
 }
@@ -163,6 +165,10 @@ function isField(t: EventTarget | null) {
 
 function onKeyDown(e: KeyboardEvent) {
   if (store.get().confirm) return;
+  if (store.get().dialog) {
+    if (e.key === 'Escape') setDialog(null);
+    return;
+  }
   const mod = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
   // Atajos que funcionan también con el foco en un campo de texto.
@@ -259,6 +265,7 @@ export function App() {
           <button className="btn icon" onClick={() => runCommand('find')} title="Buscar (Ctrl+F)" data-testid="btn-find">⌕</button>
         </div>
         <div className="tb-spacer" />
+        <ApiPill />
         <div className="file-indicator" title={filePath ?? 'Sin guardar'} data-testid="file-indicator">
           {fileName(filePath)}
           {dirty && <span className="dirty-dot" title="Cambios sin guardar">●</span>}
@@ -283,6 +290,7 @@ export function App() {
       </footer>
 
       <Toasts />
+      <AiSettingsDialog />
       <ConfirmDialog />
     </div>
   );

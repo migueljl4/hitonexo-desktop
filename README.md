@@ -2,7 +2,7 @@
 
 Aplicación de escritorio para Windows para crear y editar hojas de ruta y mapas visuales de proyectos. Funciona sin conexión a internet.
 
-> **Estado: fase 2 de 4.** Incluye el editor de mapas de nodos y el de hojas de ruta (línea temporal), grupos, distribución automática, búsqueda, recuperación tras un cierre inesperado y el guardado y la apertura de archivos `.hitonexo`. Consulta [Qué queda pendiente](#qué-queda-pendiente).
+> **Estado: fase 3 de 4.** Incluye el editor de mapas de nodos y el de hojas de ruta (línea temporal), grupos, distribución automática, búsqueda, recuperación tras un cierre inesperado, archivos `.hitonexo` y la conexión directa con asistentes de IA (API local + MCP). Consulta [Qué queda pendiente](#qué-queda-pendiente).
 
 ![Hoja de ruta del proyecto de ejemplo](tests/e2e/screenshots/3-hoja-de-ruta.png)
 
@@ -43,6 +43,7 @@ Si HitoNexo ya está abierto, el archivo se abre en la misma ventana (instancia 
 | `npm run typecheck` | Comprueba los tipos de TypeScript. |
 | `npm test` | Pruebas unitarias del formato, el motor de operaciones y la escritura atómica. |
 | `npm run e2e` | Pruebas de extremo a extremo con la app real (ver más abajo). |
+| `npm run ejemplo-mcp` | Cliente MCP de ejemplo contra la app abierta (ver [docs/MCP.md](docs/MCP.md)). |
 
 ## Proyectos y tableros
 
@@ -83,18 +84,34 @@ Comunes a los dos tipos: selección múltiple (Ctrl o Mayús + clic, arrastrar e
 - Un archivo dañado o con referencias rotas se rechaza con un mensaje que indica el campo exacto; el proyecto abierto no se pierde.
 - Formato documentado en [docs/FORMATO.md](docs/FORMATO.md). Ejemplo: [samples/Lanzamiento.hitonexo](samples/Lanzamiento.hitonexo) (un mapa de nodos y una hoja de ruta).
 
+## Conexión con asistentes de IA
+
+HitoNexo puede dejar que un asistente de IA lea y edite **el proyecto abierto**, en vivo:
+
+- **API local** en `127.0.0.1`, **desactivada por defecto** y protegida con un **token**. Se activa en el botón **IA** de la barra superior. Referencia completa: [docs/API.md](docs/API.md).
+- **Adaptador MCP** (`mcp/hitonexo-mcp.js`, sin dependencias) para Claude Desktop y otros clientes MCP. Configuración y herramientas: [docs/MCP.md](docs/MCP.md). El diálogo **IA** muestra la configuración exacta para copiarla.
+- El asistente puede consultar el proyecto y sus tableros, crear hojas de ruta y mapas a partir de datos estructurados, añadir y editar tareas, hitos, nodos y conexiones, y pedir una distribución automática.
+- Los cambios se ven al momento. Cada lote de la IA es **un paso de deshacer** (`IA: …`) independiente de las ediciones manuales.
+- Cada lote se **valida completo** antes de aplicarse: fechas imposibles, fin antes de inicio, conexiones o dependencias a elementos inexistentes, ciclos, o lotes basados en una **revisión desactualizada** del tablero (`409 STALE_REVISION`) se rechazan con errores claros y no cambian nada.
+- **Eliminar o sustituir un tablero completo** pide confirmación en la app.
+- Para probarlo sin asistente: `npm run ejemplo-mcp` con la app abierta y la API activada.
+
+![Mapa creado por el cliente MCP de ejemplo](tests/e2e/screenshots/9-cliente-ejemplo.png)
+
 ## Comprobaciones realizadas y cómo reproducirlas
 
 ### Automáticas
 
 ```powershell
-npm test        # 21 pruebas unitarias
-npm run e2e     # 29 comprobaciones con la app real (en Linux sin pantalla: xvfb-run -a npm run e2e)
+npm test        # 26 pruebas unitarias
+npm run e2e     # 46 comprobaciones con la app real (en Linux sin pantalla: xvfb-run -a npm run e2e)
 ```
 
-`tests/e2e/fase1.mjs` y `tests/e2e/fase2.mjs` abren HitoNexo con Playwright, simulan los diálogos nativos y comprueban, entre otras cosas:
+`tests/e2e/fase1.mjs`, `fase2.mjs` y `fase3.mjs` abren HitoNexo con Playwright, simulan los diálogos nativos y comprueban, entre otras cosas:
 
 - **Flujo 1 de la especificación**: crear a mano una hoja de ruta (fase, dos tareas, un hito), mover una barra una semana arrastrándola, alargar otra desde su extremo, crear dependencias arrastrando y desde el panel, guardar como `Plan.hitonexo` y reabrirlo pasando la ruta a la app (lo que hace el doble clic): fechas, fases y dependencias idénticas.
+- **Flujo 2 de la especificación**: con la app abierta, un cliente MCP crea un mapa (aparece al instante); se edita un nodo a mano con doble clic; el primer Ctrl+Z deshace la edición manual y el segundo quita el mapa entero de la IA; Ctrl+Y rehace ambos.
+- API y MCP: desactivada por defecto, 401 sin token, 403 desde navegador u otro host, lotes válidos en un paso, `STALE_REVISION`, referencias inexistentes y fechas inválidas rechazadas sin cambios, distribución pedida por la IA, confirmación al eliminar (rechazada → `USER_DECLINED`) y al sustituir (aceptada y deshecha), y el cliente de ejemplo de principio a fin.
 - Mapa: crear y conectar nodos, etiquetas, mover, deshacer y rehacer paso a paso, duplicar, agrupar, mover un grupo, distribución automática deshacible en un paso.
 - Búsqueda en mapas y hojas de ruta.
 - Cierre con cambios pendientes (Cancelar conserva todo; No guardar no toca el archivo).
@@ -110,35 +127,36 @@ Las capturas quedan en `tests/e2e/screenshots/`.
 3. Ctrl+S, guarda como `Plan.hitonexo` y cierra.
 4. `npx electron . "C:\ruta\a\Plan.hitonexo"`: la hoja de ruta aparece con las mismas fechas y la dependencia. (Tras la fase 4, bastará con hacer doble clic en el archivo.)
 5. Haz un cambio, espera unos segundos y termina el proceso desde el Administrador de tareas. Al volver a abrir HitoNexo, elige **Recuperar**.
+6. Pulsa **IA desactivada** y activa la API. En otra terminal: `npm run ejemplo-mcp`. El mapa «Arquitectura (IA)» aparece en la ventana. Edita un nodo a mano y pulsa Ctrl+Z varias veces: se deshacen primero tu edición y luego cada paso de la IA por separado.
 
 ## Estructura del código
 
 ```
 electron/          Proceso principal: ventana, menús, diálogos, escritura atómica, recuperación, instancia única
+  apiServer.js     API local (127.0.0.1, token, desactivada por defecto)
+mcp/               Adaptador MCP por stdio (sin dependencias)
+examples/          Cliente MCP de ejemplo y configuraciones MCP
 src/model/         Modelo puro, sin dependencias de interfaz (lo reutilizará la API local)
   types.ts         Tipos del formato
   format.ts        Lectura, validación y serialización de .hitonexo
   ops.ts           Motor de operaciones por lotes, validadas todo o nada (mapas y hojas de ruta)
   layout.ts        Distribución automática (dagre)
+  structured.ts    Creación de tableros a partir de datos estructurados (API)
 src/renderer/      Interfaz React
   store.ts         Estado, historial de deshacer/rehacer, revisiones, búsqueda
   files.ts         Nuevo / abrir / guardar / cerrar con cambios pendientes
   recovery.ts      Copia periódica de la sesión no guardada
+  apiHandler.ts    Atiende la API: valida lotes, revisiones y confirmaciones; un paso de deshacer por lote
   components/      Lienzo del mapa y panel de propiedades
   roadmap/         Línea temporal (geometría, dibujo SVG compartido con la exportación, vista interactiva)
 samples/           Lanzamiento.hitonexo (generado con scripts/make-sample.mjs)
-docs/FORMATO.md    Especificación del formato
+docs/              FORMATO.md (formato), API.md (API local), MCP.md (asistentes por MCP)
 tests/             Pruebas unitarias (Vitest) y de extremo a extremo (Playwright)
 ```
 
 Todas las ediciones pasan por el mismo motor de operaciones (`src/model/ops.ts`), que valida el lote completo (fechas, referencias, ciclos) antes de aplicarlo y produce un único paso de deshacer.
 
 ## Qué queda pendiente
-
-**Fase 3: conexión con asistentes de IA**
-- API local en `127.0.0.1`, desactivada por defecto y protegida con token.
-- Adaptador MCP, configuración documentada y cliente de ejemplo.
-- Lotes de la IA validados (fechas, referencias y `revision` desactualizada), aplicados en vivo y deshacibles en un solo paso; confirmación en la app antes de eliminar o sustituir un tablero.
 
 **Fase 4: exportación, importación e instalador**
 - Exportación a PNG y PDF del tablero completo, incluidos los elementos fuera de la vista.

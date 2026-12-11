@@ -16,7 +16,15 @@ export interface HitoNexoBridge {
   writeRecovery(content: string, filePath: string | null): Promise<void>;
   clearRecovery(): Promise<void>;
   onCommand(cb: (cmd: string, arg?: string) => void): void;
+  onApiRequest(cb: (req: { id: number; method: string; params: any }) => void): void;
+  apiRespond(id: number, reply: { status: number; body: unknown }): void;
+  apiStatus(): Promise<ApiStatus | null>;
+  apiUpdate(patch: { enabled?: boolean; port?: number; regenerateToken?: boolean }): Promise<ApiStatus | null>;
+  mcpInfo(): Promise<{ exePath: string; mcpScript: string; packaged: boolean }>;
+  onApiStatus(cb: (st: ApiStatus) => void): void;
 }
+
+export interface ApiStatus { enabled: boolean; running: boolean; port: number; url: string; token: string; configPath: string; error: string | null }
 
 declare global {
   interface Window {

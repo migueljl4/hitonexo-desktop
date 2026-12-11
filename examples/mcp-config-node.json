@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hitonexo": {
+      "command": "node",
+      "args": ["C:\\ruta\\a\\hitonexo-desktop\\mcp\\hitonexo-mcp.js"]
+    }
+  }
+}

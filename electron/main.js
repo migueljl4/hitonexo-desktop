@@ -3,6 +3,7 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron')
 const path = require('path');
 const fs = require('fs');
 const { writeFileAtomic, readProjectFile } = require('./fileio');
+const { ApiServer } = require('./apiServer');
 
 const EXT = '.hitonexo';
 app.setName('HitoNexo');
@@ -37,8 +38,59 @@ if (!app.requestSingleInstanceLock()) {
       if (file) sendCommand('open-path', file);
     }
   });
-  app.whenReady().then(createWindow);
+  app.whenReady().then(() => {
+    createWindow();
+    startApi();
+  });
 }
+
+// --- API local para asistentes de IA ------------------------------------------------------
+
+/** @type {ApiServer | null} */
+let api = null;
+let apiSeq = 0;
+const apiPending = new Map();
+
+function forwardToWindow(method, params, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    if (!win || win.isDestroyed() || !rendererReady) return reject(new Error('HitoNexo todavía no tiene un proyecto abierto. Reintenta en unos segundos.'));
+    const id = ++apiSeq;
+    const timer = setTimeout(() => {
+      apiPending.delete(id);
+      reject(new Error('HitoNexo no respondió a tiempo (¿quedó pendiente una confirmación en la ventana?).'));
+    }, timeoutMs);
+    apiPending.set(id, (reply) => {
+      clearTimeout(timer);
+      resolve(reply);
+    });
+    win.webContents.send('api:request', { id, method, params });
+  });
+}
+
+ipcMain.on('api:response', (_e, id, reply) => {
+  const cb = apiPending.get(id);
+  if (!cb) return;
+  apiPending.delete(id);
+  cb(reply && typeof reply.status === 'number' ? reply : { status: 500, body: { error: { code: 'INTERNAL', message: 'Respuesta no válida.' } } });
+});
+
+function startApi() {
+  api = new ApiServer({
+    configPath: path.join(app.getPath('userData'), 'api.json'),
+    forward: forwardToWindow,
+    appVersion: app.getVersion(),
+    onStatus: (st) => win && !win.isDestroyed() && win.webContents.send('api:status', st),
+  });
+  if (process.env.HITONEXO_API_ENABLE === '1') api.settings.enabled = true;
+  api.start().catch((e) => console.error('API local:', e));
+}
+
+ipcMain.handle('api:get-status', () => (api ? api.status() : null));
+ipcMain.handle('api:update', async (_e, patch) => (api ? api.update(patch || {}) : null));
+ipcMain.handle('api:mcp-info', () => {
+  const mcpScript = app.isPackaged ? path.join(process.resourcesPath, 'mcp', 'hitonexo-mcp.js') : path.join(__dirname, '..', 'mcp', 'hitonexo-mcp.js');
+  return { exePath: process.execPath, mcpScript, packaged: app.isPackaged };
+});
 
 function sendCommand(cmd, arg) {
   if (win && !win.isDestroyed()) win.webContents.send('app:command', cmd, arg);
@@ -140,6 +192,8 @@ function buildMenu() {
         item('Alejar', 'zoom-out', 'CmdOrCtrl+-'),
         item('Ajustar a la ventana', 'zoom-fit', 'CmdOrCtrl+0'),
         item('Ir a hoy (hoja de ruta)', 'today'),
+        { type: 'separator' },
+        item('Asistentes de IA (API local y MCP)…', 'ai-settings'),
         { type: 'separator' },
         { role: 'togglefullscreen', label: 'Pantalla completa' },
         ...(app.isPackaged ? [] : [{ role: 'toggleDevTools', label: 'Herramientas de desarrollo' }]),
@@ -262,3 +316,6 @@ ipcMain.handle('dialog:unsaved', async (_e, name) => {
 });
 
 app.on('window-all-closed', () => app.quit());
+app.on('will-quit', () => {
+  if (api) api.stop();
+});

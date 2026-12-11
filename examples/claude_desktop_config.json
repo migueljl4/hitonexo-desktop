@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "hitonexo": {
+      "command": "C:\\Users\\TU_USUARIO\\AppData\\Local\\Programs\\HitoNexo\\HitoNexo.exe",
+      "args": ["C:\\Users\\TU_USUARIO\\AppData\\Local\\Programs\\HitoNexo\\resources\\mcp\\hitonexo-mcp.js"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
