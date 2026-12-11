@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import logoUrl from '../../build/icon-src/hitonexo.svg';
 import { Board } from '../model/types';
 import { BoardOp, duplicateOps } from '../model/ops';
 import { LayoutDirection } from '../model/layout';
@@ -7,7 +8,8 @@ import {
   activeBoard, addNodeMapBoard, addRoadmapBoard, applyOps, closeSearch, deleteBoard, isDirty, openSearch, redo, renameBoard,
   setActiveBoard, setDialog, setSearchQuery, setSelection, stepSearch, store, toast, undo, useStore,
 } from './store';
-import { bridge, fileName, newFile, openFile, openPath, requestClose, save, saveAs } from './files';
+import { bridge, fileName, newFile, openFile, openPath, openSample, requestClose, save, saveAs } from './files';
+import { exportActive, importJson } from './export/importExport';
 import { NodeMapView, mapViewCommands } from './components/NodeMapView';
 import { RoadmapView, roadmapViewCommands } from './roadmap/RoadmapView';
 import { PropertiesPanel } from './components/PropertiesPanel';
@@ -155,6 +157,13 @@ export function runCommand(cmd: string, arg?: string) {
     case 'zoom-out': return isMap ? mapViewCommands.zoomBy(1 / 1.2) : roadmapViewCommands.zoomBy(1 / 1.25);
     case 'zoom-fit': return isMap ? mapViewCommands.fit() : roadmapViewCommands.fit();
     case 'ai-settings': return setDialog('ai');
+    case 'import-json': return void importJson();
+    case 'export-png': return void exportActive('png');
+    case 'export-pdf': return void exportActive('pdf');
+    case 'export-svg': return void exportActive('svg');
+    case 'export-json-board': return void exportActive('json-board');
+    case 'export-json-project': return void exportActive('json-project');
+    case 'open-sample': return void openSample();
     case 'close-requested': return void requestClose();
   }
 }
@@ -176,6 +185,8 @@ function onKeyDown(e: KeyboardEvent) {
   if (mod && k === 'o') { e.preventDefault(); return runCommand('open'); }
   if (mod && k === 'n') { e.preventDefault(); return runCommand('new'); }
   if (mod && k === 'f') { e.preventDefault(); return runCommand('find'); }
+  if (mod && k === 'e') { e.preventDefault(); return runCommand('export-png'); }
+  if (mod && k === 'p') { e.preventDefault(); return runCommand('export-pdf'); }
   if (isField(e.target)) return; // En los campos, Ctrl+Z, Supr, etc. editan el texto.
   if (mod && k === 'z') { e.preventDefault(); return runCommand(e.shiftKey ? 'redo' : 'undo'); }
   if (mod && k === 'y') { e.preventDefault(); return runCommand('redo'); }
@@ -228,13 +239,14 @@ export function App() {
     <div className="app">
       <header className="toolbar">
         <div className="brand">
-          <span className="brand-mark">◆</span> HitoNexo
+          <img className="brand-mark" src={logoUrl} alt="" width={18} height={18} /> HitoNexo
         </div>
         <div className="tb-group">
           <button className="btn" onClick={() => runCommand('new')} title="Nuevo proyecto (Ctrl+N)">Nuevo</button>
           <button className="btn" onClick={() => runCommand('open')} title="Abrir (Ctrl+O)" data-testid="btn-open">Abrir</button>
           <button className="btn" onClick={() => runCommand('save')} title="Guardar (Ctrl+S)" data-testid="btn-save">Guardar</button>
           <button className="btn" onClick={() => runCommand('save-as')} title="Guardar como (Ctrl+Mayús+S)">Guardar como</button>
+          <ExportButton />
         </div>
         <div className="tb-group">
           <button className="btn icon" disabled={!canUndo} onClick={() => runCommand('undo')} title={`Deshacer${undoLabel ? `: ${undoLabel}` : ''} (Ctrl+Z)`} data-testid="btn-undo">↶</button>
@@ -292,6 +304,30 @@ export function App() {
       <Toasts />
       <AiSettingsDialog />
       <ConfirmDialog />
+    </div>
+  );
+}
+
+function ExportButton() {
+  const [open, setOpen] = useState(false);
+  const items: [string, string][] = [
+    ['export-png', 'Imagen PNG (Ctrl+E)'],
+    ['export-pdf', 'Documento PDF (Ctrl+P)'],
+    ['export-svg', 'Imagen SVG'],
+    ['export-json-board', 'JSON del tablero'],
+    ['export-json-project', 'JSON del proyecto'],
+    ['import-json', 'Importar JSON…'],
+  ];
+  return (
+    <div className="split">
+      <button className="btn" onClick={() => setOpen(!open)} title="Exportar el tablero completo o importar JSON" data-testid="btn-export">Exportar ▾</button>
+      {open && (
+        <div className="menu" onMouseLeave={() => setOpen(false)}>
+          {items.map(([cmd, label]) => (
+            <button key={cmd} className="menu-item" data-testid={`menu-${cmd}`} onClick={() => (setOpen(false), runCommand(cmd))}>{label}</button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -22,6 +22,10 @@ export interface HitoNexoBridge {
   apiUpdate(patch: { enabled?: boolean; port?: number; regenerateToken?: boolean }): Promise<ApiStatus | null>;
   mcpInfo(): Promise<{ exePath: string; mcpScript: string; packaged: boolean }>;
   onApiStatus(cb: (st: ApiStatus) => void): void;
+  exportFile(o: { defaultName: string; kind: 'png' | 'svg' | 'json'; data: Uint8Array }): Promise<{ filePath: string } | null>;
+  exportPdf(o: { defaultName: string; svg: string; width: number; height: number }): Promise<{ filePath: string } | null>;
+  importDialog(): Promise<{ filePath: string; content: string } | null>;
+  samplePath(): Promise<string>;
 }
 
 export interface ApiStatus { enabled: boolean; running: boolean; port: number; url: string; token: string; configPath: string; error: string | null }
@@ -134,6 +138,22 @@ export async function openPath(filePath: string) {
     loadContent(res.filePath, res.content);
   } catch (e) {
     toast(`No se pudo abrir ${fileName(filePath)}: ${(e as Error).message}`, 'error');
+  } finally {
+    busy = false;
+  }
+}
+
+/** Abre el proyecto de ejemplo como copia sin título (al guardar se pide dónde). */
+export async function openSample() {
+  if (busy) return;
+  busy = true;
+  try {
+    if (!(await confirmDiscard())) return;
+    const res = await bridge().readFile(await bridge().samplePath());
+    loadDoc(parseProject(res.content), null);
+    toast('Proyecto de ejemplo abierto. Usa «Guardar como» para guardar tu copia.');
+  } catch (e) {
+    toast(`No se pudo abrir el ejemplo: ${(e as Error).message}`, 'error');
   } finally {
     busy = false;
   }

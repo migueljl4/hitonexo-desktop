@@ -13,24 +13,93 @@
     "start": "vite build && electron .",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "e2e": "vite build && node tests/e2e/fase1.mjs && node tests/e2e/fase2.mjs && node tests/e2e/fase3.mjs",
+    "e2e": "vite build && node tests/e2e/fase1.mjs && node tests/e2e/fase2.mjs && node tests/e2e/fase3.mjs && node tests/e2e/fase4.mjs",
     "make-sample": "node scripts/make-sample.mjs",
-    "ejemplo-mcp": "node examples/cliente-mcp-ejemplo.mjs"
+    "ejemplo-mcp": "node examples/cliente-mcp-ejemplo.mjs",
+    "make-icons": "node scripts/make-icons.mjs",
+    "dist:win": "vite build && node scripts/build-win.cjs"
   },
-  "dependencies": {
-    "@dagrejs/dagre": "^3.1.5",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
-  },
+  "dependencies": {},
   "devDependencies": {
+    "@dagrejs/dagre": "^3.1.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "playwright": "^1.66.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^5.9.3",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
+  },
+  "build": {
+    "appId": "com.hitonexo.desktop",
+    "productName": "HitoNexo",
+    "copyright": "Miguel",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/renderer/**/*",
+      "!dist/renderer/**/*.map",
+      "electron/**/*",
+      "build/icon.ico",
+      "build/icon.png",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "mcp",
+        "to": "mcp"
+      },
+      {
+        "from": "samples/Lanzamiento.hitonexo",
+        "to": "samples/Lanzamiento.hitonexo"
+      },
+      {
+        "from": "examples",
+        "to": "examples"
+      },
+      {
+        "from": "docs",
+        "to": "docs"
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "hitonexo",
+        "name": "HitoNexo.Proyecto",
+        "description": "Proyecto HitoNexo",
+        "role": "Editor",
+        "icon": "build/file.ico"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "HitoNexo",
+      "uninstallDisplayName": "HitoNexo",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "artifactName": "HitoNexo-Setup-${version}.exe"
+    }
   }
 }

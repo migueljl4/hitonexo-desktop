@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Proyecto HitoNexo (.hitonexo)</title>
+  <!-- Icono de los archivos .hitonexo: hoja con esquina doblada y los tres hitos conectados. -->
+  <path d="M40 12 H168 L224 68 V232 Q224 244 212 244 H40 Q28 244 28 232 V24 Q28 12 40 12 Z" fill="#f4f0e2" stroke="#2a271c" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M168 12 V56 Q168 68 180 68 H224" fill="#d9d2b8" stroke="#2a271c" stroke-width="8" stroke-linejoin="round"/>
+  <polyline points="72,200 126,146 180,92" fill="none" stroke="#9a8530" stroke-width="18" stroke-linecap="round"/>
+  <polygon points="72,168 104,200 72,232 40,200" fill="#d9a91f" stroke="#2a271c" stroke-width="6" stroke-linejoin="round"/>
+  <polygon points="126,114 158,146 126,178 94,146" fill="#d9a91f" stroke="#2a271c" stroke-width="6" stroke-linejoin="round"/>
+  <polygon points="180,60 212,92 180,124 148,92" fill="#2fa9bb" stroke="#2a271c" stroke-width="6" stroke-linejoin="round"/>
+</svg>

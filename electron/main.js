@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { writeFileAtomic, readProjectFile } = require('./fileio');
 const { ApiServer } = require('./apiServer');
+const os = require('os');
 
 const EXT = '.hitonexo';
 app.setName('HitoNexo');
@@ -104,7 +105,7 @@ function createWindow() {
     minHeight: 520,
     title: 'HitoNexo',
     backgroundColor: '#12110d',
-    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    icon: path.join(__dirname, '..', 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -148,6 +149,20 @@ function buildMenu() {
         { type: 'separator' },
         item('Guardar', 'save', 'CmdOrCtrl+S'),
         item('Guardar como…', 'save-as', 'CmdOrCtrl+Shift+S'),
+        { type: 'separator' },
+        item('Importar JSON…', 'import-json'),
+        {
+          label: 'Exportar tablero',
+          submenu: [
+            item('Imagen PNG…', 'export-png', 'CmdOrCtrl+E'),
+            item('Documento PDF…', 'export-pdf', 'CmdOrCtrl+P'),
+            item('Imagen SVG…', 'export-svg'),
+            item('JSON del tablero…', 'export-json-board'),
+            item('JSON del proyecto…', 'export-json-project'),
+          ],
+        },
+        { type: 'separator' },
+        item('Abrir el proyecto de ejemplo', 'open-sample'),
         { type: 'separator' },
         { label: 'Salir', accelerator: 'Alt+F4', registerAccelerator: false, click: () => win && win.close() },
       ],
@@ -314,6 +329,79 @@ ipcMain.handle('dialog:unsaved', async (_e, name) => {
   });
   return ['save', 'discard', 'cancel'][res.response] || 'cancel';
 });
+
+// --- Exportación e importación ---------------------------------------------------------------
+
+const EXPORT_FILTERS = {
+  png: [{ name: 'Imagen PNG', extensions: ['png'] }],
+  svg: [{ name: 'Imagen SVG', extensions: ['svg'] }],
+  json: [{ name: 'JSON', extensions: ['json'] }],
+  pdf: [{ name: 'Documento PDF', extensions: ['pdf'] }],
+};
+
+async function askExportPath(defaultName, kind) {
+  const res = await dialog.showSaveDialog(win, {
+    title: 'Exportar',
+    defaultPath: path.join(app.getPath('documents'), String(defaultName || `HitoNexo.${kind}`)),
+    filters: EXPORT_FILTERS[kind],
+  });
+  if (res.canceled || !res.filePath) return null;
+  const ext = `.${kind}`;
+  return res.filePath.toLowerCase().endsWith(ext) ? res.filePath : res.filePath + ext;
+}
+
+ipcMain.handle('export:file', async (_e, { defaultName, kind, data }) => {
+  if (!EXPORT_FILTERS[kind] || !(data instanceof Uint8Array)) throw new Error('Exportación no válida.');
+  const p = await askExportPath(defaultName, kind);
+  if (!p) return null;
+  await writeFileAtomic(p, Buffer.from(data));
+  return { filePath: p };
+});
+
+/** PDF de una página con el tamaño del tablero completo (se escala si supera 200 pulgadas). */
+async function svgToPdf(svg, width, height) {
+  const MAX_IN = 200;
+  const scale = Math.min(1, (MAX_IN * 96) / width, (MAX_IN * 96) / height);
+  const w = Math.max(1, Math.round(width * scale));
+  const h = Math.max(1, Math.round(height * scale));
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page{margin:0}html,body{margin:0;padding:0;background:#12110d}svg{display:block;width:${w}px;height:${h}px}</style></head><body>${svg}</body></html>`;
+  const tmp = path.join(os.tmpdir(), `hitonexo-pdf-${process.pid}-${Date.now()}.html`);
+  await fs.promises.writeFile(tmp, html, 'utf8');
+  const pdfWin = new BrowserWindow({ show: false, width: Math.min(w, 4000), height: Math.min(h, 4000), webPreferences: { javascript: false, sandbox: true, offscreen: false } });
+  try {
+    await pdfWin.loadFile(tmp);
+    return await pdfWin.webContents.printToPDF({
+      printBackground: true,
+      pageSize: { width: w / 96, height: h / 96 },
+      margins: { marginType: 'none' },
+      preferCSSPageSize: false,
+    });
+  } finally {
+    pdfWin.destroy();
+    fs.promises.unlink(tmp).catch(() => {});
+  }
+}
+
+ipcMain.handle('export:pdf', async (_e, { defaultName, svg, width, height }) => {
+  if (typeof svg !== 'string' || !(width > 0) || !(height > 0)) throw new Error('Exportación no válida.');
+  const p = await askExportPath(defaultName, 'pdf');
+  if (!p) return null;
+  const pdf = await svgToPdf(svg, width, height);
+  await writeFileAtomic(p, pdf);
+  return { filePath: p };
+});
+
+ipcMain.handle('import:dialog', async () => {
+  const res = await dialog.showOpenDialog(win, {
+    title: 'Importar JSON',
+    filters: [{ name: 'JSON o proyecto HitoNexo', extensions: ['json', 'hitonexo'] }, { name: 'Todos los archivos', extensions: ['*'] }],
+    properties: ['openFile'],
+  });
+  if (res.canceled || !res.filePaths[0]) return null;
+  return { filePath: res.filePaths[0], content: await readProjectFile(res.filePaths[0]) };
+});
+
+ipcMain.handle('app:sample-path', () => (app.isPackaged ? path.join(process.resourcesPath, 'samples', 'Lanzamiento.hitonexo') : path.join(__dirname, '..', 'samples', 'Lanzamiento.hitonexo')));
 
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => {

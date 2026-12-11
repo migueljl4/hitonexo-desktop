@@ -19,5 +19,9 @@ contextBridge.exposeInMainWorld('hitonexo', {
   apiUpdate: (patch) => ipcRenderer.invoke('api:update', patch),
   mcpInfo: () => ipcRenderer.invoke('api:mcp-info'),
   onApiStatus: (cb) => ipcRenderer.on('api:status', (_e, st) => cb(st)),
+  exportFile: (opts) => ipcRenderer.invoke('export:file', opts),
+  exportPdf: (opts) => ipcRenderer.invoke('export:pdf', opts),
+  importDialog: () => ipcRenderer.invoke('import:dialog'),
+  samplePath: () => ipcRenderer.invoke('app:sample-path'),
   onCommand: (cb) => ipcRenderer.on('app:command', (_e, cmd, arg) => cb(cmd, arg)),
 });
