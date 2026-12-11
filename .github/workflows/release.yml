@@ -1,0 +1,65 @@
+# Publica una release de GitHub al subir una etiqueta vX.Y.Z (o a mano desde Actions).
+# Compila el instalador en Windows y adjunta el instalador, el ejemplo y el icono.
+# Las notas salen de docs/notas-version-X.Y.Z.md si existe.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versión a publicar (por ejemplo 0.1.0). Crea la etiqueta vX.Y.Z sobre la rama elegida.'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Pruebas unitarias
+        run: npm test
+
+      - name: Instalador de Windows
+        run: npm run dist:win
+
+      - name: Preparar archivos
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then version="${INPUT_VERSION#v}"; else version="${GITHUB_REF_NAME#v}"; fi
+          pkg_version=$(node -p "require('./package.json').version")
+          if [ "$version" != "$pkg_version" ]; then
+            echo "::error::La versión $version no coincide con package.json ($pkg_version)"; exit 1
+          fi
+          mkdir out
+          cp "release/HitoNexo-Setup-$version.exe" out/
+          cp samples/Lanzamiento.hitonexo out/
+          cp build/icon-src/hitonexo.svg out/hitonexo-icono.svg
+          cp build/icon.ico out/hitonexo.ico
+          notes="docs/notas-version-$version.md"
+          [ -f "$notes" ] || echo "HitoNexo $version" > "$notes"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "NOTES=$notes" >> "$GITHUB_ENV"
+
+      - name: Crear la release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" out/* \
+            --target "$GITHUB_SHA" \
+            --title "HitoNexo $VERSION" \
+            --notes-file "$NOTES"

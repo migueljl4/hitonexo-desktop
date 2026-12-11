@@ -55,6 +55,7 @@ Si HitoNexo ya está abierto, el archivo se abre en la misma ventana (instancia 
 | `npm run e2e` | Pruebas de extremo a extremo con la app real (ver más abajo). |
 | `npm run ejemplo-mcp` | Cliente MCP de ejemplo contra la app abierta (ver [docs/MCP.md](docs/MCP.md)). |
 | `npm run dist:win` | Genera el instalador `release/HitoNexo-Setup-<versión>.exe` (NSIS, x64). Funciona en Windows y también en Linux o macOS sin Wine (ver `scripts/build-win.cjs`). |
+| (GitHub) | Al subir una etiqueta `vX.Y.Z` (con la misma versión que `package.json`), el workflow `.github/workflows/release.yml` compila el instalador en Windows y publica la release con el instalador, el ejemplo y el icono. También se puede lanzar a mano desde **Actions → Release → Run workflow**. Las notas salen de `docs/notas-version-X.Y.Z.md`. |
 | `npm run make-icons` | Regenera `build/icon.ico`, `build/file.ico` y los PNG a partir de los SVG de `build/icon-src/`. |
 | `npm run make-sample` | Regenera `samples/Lanzamiento.hitonexo`. |
 
