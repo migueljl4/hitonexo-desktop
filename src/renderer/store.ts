@@ -24,7 +24,15 @@ export interface ConfirmRequest {
   resolve: (ok: boolean) => void;
 }
 
+export interface RecoveryInfo { filePath: string | null; content: string; savedAt: string }
+
+/** loading: arrancando · start: pantalla de inicio (sin proyecto abierto) · editor: proyecto abierto. */
+export type Screen = 'loading' | 'start' | 'editor';
+
 export interface AppState {
+  screen: Screen;
+  /** Sesión de un cierre inesperado que el usuario todavía no ha recuperado ni descartado. */
+  pendingRecovery: RecoveryInfo | null;
   doc: ProjectDoc;
   filePath: string | null;
   activeBoardId: string;
@@ -50,6 +58,8 @@ const listeners = new Set<() => void>();
 
 function initialState(doc: ProjectDoc, filePath: string | null): AppState {
   return {
+    screen: 'loading',
+    pendingRecovery: null,
     doc,
     filePath,
     activeBoardId: doc.boards[0]?.id ?? '',
@@ -210,11 +220,19 @@ export function setDialog(dialog: AppState['dialog']) {
   set({ dialog });
 }
 
-export function loadDoc(doc: ProjectDoc, filePath: string | null, opts: { dirty?: boolean } = {}) {
-  const { toasts, dialog } = state;
+export function loadDoc(doc: ProjectDoc, filePath: string | null, opts: { dirty?: boolean; screen?: Screen } = {}) {
+  const { toasts, dialog, pendingRecovery } = state;
   state = initialState(doc, filePath);
   if (opts.dirty) state.savedMarker = UNSAVED;
-  set({ toasts, dialog });
+  set({ toasts, dialog, pendingRecovery, screen: opts.screen ?? 'editor' });
+}
+
+export function setScreen(screen: Screen) {
+  if (screen !== state.screen) set({ screen });
+}
+
+export function setPendingRecovery(pendingRecovery: RecoveryInfo | null) {
+  set({ pendingRecovery });
 }
 
 export function markSaved(filePath: string) {

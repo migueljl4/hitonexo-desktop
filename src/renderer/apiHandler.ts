@@ -4,7 +4,7 @@ import { Board } from '../model/types';
 import { applyBoardOps, ALL_OPS, BoardOp } from '../model/ops';
 import { buildBoard, StructuredBoard } from '../model/structured';
 import { LAYOUT_DIRECTIONS } from '../model/layout';
-import { askConfirm, commitDoc, isDirty, isPreviewing, setActiveBoard, store, toast } from './store';
+import { askConfirm, commitDoc, isDirty, isPreviewing, setActiveBoard, setScreen, store, toast } from './store';
 
 export interface ApiRequest { id: number; method: string; params: any }
 export interface ApiReply { status: number; body: unknown }
@@ -52,7 +52,17 @@ function commit(label: string, boards: Board[], activate?: string) {
   toast(`${label} · Ctrl+Z para deshacer`);
 }
 
+const MUTATING = new Set(['createBoard', 'applyBatch', 'layout', 'replaceBoard', 'deleteBoard']);
+
 export async function handleApi(req: ApiRequest): Promise<ApiReply> {
+  if (store.get().screen !== 'editor' && MUTATING.has(req.method)) {
+    // En la pantalla de inicio no hay proyecto a la vista. Si hay una sesión por recuperar, no se
+    // toca nada; si no, la IA trabaja en un proyecto nuevo que pasa a verse en pantalla.
+    if (store.get().screen === 'loading') return err(409, 'NO_PROJECT', 'HitoNexo todavía se está abriendo. Reintenta en unos segundos.');
+    if (store.get().pendingRecovery)
+      return err(409, 'NO_PROJECT', 'HitoNexo está en la pantalla de inicio con una sesión pendiente de recuperar. Pide al usuario que la recupere o la descarte, o que abra un proyecto, y vuelve a intentarlo.');
+    setScreen('editor');
+  }
   const p = req.params ?? {};
   const s = store.get();
   switch (req.method) {

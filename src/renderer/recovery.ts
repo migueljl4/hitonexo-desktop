@@ -11,6 +11,10 @@ let lastDoc: unknown = null;
 let lastDirty = false;
 
 export function startRecovery() {
+  // Se parte del estado actual: un cambio que no toca el documento (un aviso, cambiar de
+  // pantalla) no debe borrar una copia pendiente de recuperar.
+  lastDoc = store.get().doc;
+  lastDirty = isDirty(store.get());
   store.subscribe(() => {
     const s = store.get();
     const dirty = isDirty(s);

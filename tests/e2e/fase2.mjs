@@ -180,10 +180,10 @@ await page.keyboard.press('Enter');
 await page.waitForTimeout(2500); // la copia de recuperación se escribe a los 1,5 s
 app.process().kill('SIGKILL');
 await new Promise((r) => setTimeout(r, 500));
-({ app, page } = await launch({ userData }));
-await page.waitForSelector('[data-testid="confirm-dialog"]');
-assert.match(await page.locator('[data-testid="confirm-dialog"]').innerText(), /no se cerró correctamente/);
-await page.click('[data-testid="confirm-ok"]');
+({ app, page } = await launch({ userData, start: true }));
+await page.waitForSelector('[data-testid="start-recovery"]');
+assert.match(await page.locator('[data-testid="start-recovery"]').innerText(), /no se cerró correctamente/);
+await page.click('[data-testid="start-recovery-ok"]');
 await page.waitForFunction(() => document.title.includes('Lanzamiento'));
 const rec = await S(page);
 assert.ok(rec.dirty, 'la sesión recuperada cuenta como no guardada');
@@ -193,9 +193,10 @@ log('Tras matar el proceso, al reabrir se ofrece recuperar la sesión y se recup
 
 // Cancelar el cierre conserva la sesión; "No guardar" la descarta y no vuelve a ofrecer recuperación.
 await closeDiscarding(app);
-({ app, page } = await launch({ userData }));
+({ app, page } = await launch({ userData, start: true }));
 await page.waitForTimeout(800);
 assert.equal(await page.locator('[data-testid="confirm-dialog"]').count(), 0);
+assert.equal(await page.locator('[data-testid="start-recovery"]').count(), 0);
 log('Un cierre normal elimina la copia de recuperación');
 await app.close();
 console.log('\nFase 2: todas las comprobaciones pasaron.');

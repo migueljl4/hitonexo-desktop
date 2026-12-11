@@ -23,6 +23,8 @@ async function launch(fileArg) {
     env: { ...process.env, HITONEXO_USER_DATA: userData },
   });
   const page = await app.firstWindow();
+  // Sin archivo, HitoNexo arranca en la pantalla de inicio: «Nuevo proyecto» lleva al editor.
+  if (!fileArg) await page.click('[data-testid="start-new"]');
   await page.waitForSelector('[data-testid="map-view"], [data-testid="roadmap-view"]');
   await page.setViewportSize?.({ width: 1360, height: 860 }).catch(() => {});
   return { app, page };
