@@ -41,7 +41,7 @@ Funciona por completo sin internet. Si quieres, puedes activar una API local par
 
 - **Mapas de nodos**: nodos con forma, color y descripción; conexiones con etiqueta, flechas y estilo; grupos que se mueven juntos y **distribución automática** por capas.
 - **Hojas de ruta**: fases plegables, tareas, hitos, estados, progreso y responsables. Las fechas se ajustan arrastrando la barra o sus extremos, y las dependencias se crean arrastrando de una tarea a otra. HitoNexo avisa si una tarea empieza antes de que termine la anterior y rechaza los ciclos.
-- **Edición cómoda**: selección múltiple, duplicar, búsqueda (Ctrl+F), zoom, atajos de teclado y deshacer/rehacer ilimitado.
+- **Edición cómoda**: selección múltiple, duplicar, búsqueda (Ctrl+F), zoom, atajos de teclado y deshacer/rehacer de hasta 300 pasos.
 - **Archivos seguros**: guardado atómico (un fallo nunca deja el archivo a medias) y **recuperación** de la sesión tras un cierre inesperado.
 - **Exportación** del tablero **completo**, no solo lo que se ve en pantalla, a PNG (doble resolución), PDF vectorial y SVG editable. Exportación e importación en JSON.
 - **Asistentes de IA**: API local en `127.0.0.1`, desactivada por defecto y protegida con token, y adaptador MCP sin dependencias. Cada cambio de la IA se valida entero antes de aplicarse y se deshace en un solo paso.
@@ -194,7 +194,7 @@ Limitaciones conocidas:
 
 - El instalador **no está firmado**, por eso SmartScreen avisa la primera vez.
 - No hay **actualizaciones automáticas**: para actualizar, instala la versión nueva encima.
-- Solo hay instalador para **Windows**. El código funciona en Linux y macOS con `npm start`, pero no hay paquete para esos sistemas.
+- Solo hay instalador para **Windows**. Desde el código, `npm start` también funciona en Linux (así corren las pruebas automáticas); en macOS no se ha probado.
 
 Ideas para próximas versiones:
 
